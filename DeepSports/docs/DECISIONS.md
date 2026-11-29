@@ -845,3 +845,19 @@ followed-team scoreboards; two tabs (tap switches, swipe pages): each bet game w
 points and a pace projection, spreads covering/short, ML up/down, 1H on first-half points), and each parlay's legs
 (W/L/P, live, not started). Followed-team scores, the game detail view and predictions are gone from the glasses.
 `/api/parlays` legs gain `away_abbr`/`home_abbr` (additive) for short leg lines. Labels and odds only, never stakes.
+
+### 2026-11-28: et-v1 factors in history: no new rule; momentum lead noted for the live test
+**Why:** the owner asked which factors go with et-v1 wins (teams, line moves, etc.). On the et-v2 C0 set (3,470
+bets, 2022-23 to 2025-26, reproduced at -3.95%), 218 pre-bet slices with BH found nothing at q 0.05. Teams and
+conferences show no persistence across seasons; overs beat unders only through overtime. The one lead positive in
+every season is a strict 15:00 -> 21:00 move toward the pick (+5.7%, n 686, q 0.093), the same idea as the
+already pre-registered momentum forward test. **What:** no change to et-v1 or any rule. Candidate amendment for
+the momentum test (before its verdict, owner's call): add "> 0" and "skip against" arms. Results:
+`docs/results/2026-11-28-et-v1-factors-history.md`; helpers `analysis/factor_slices.py`.
+
+### 2026-11-29: momentum forward test gets H4 (strict move) and H5 (skip against), owner OK
+**Why:** the 2026-11-28 factor scans (history and live) found one lead that held everywhere: a pre-bet market move
+toward the pick wins, against loses. The owner asked to forward-test it. **What:** Amendment 1 to
+`docs/results/2026-11-23-momentum-forward-preregistration.md`: H4 (m > 0) and H5 (drop m < 0), a separate Holm
+family, counted only from night D = 2026-11-30 because the live scan saw et-v1 outcomes on overlapping nights.
+No change to et-v1, H1-H3 or the verdict date.

@@ -118,3 +118,30 @@ dependence). Live DS/MB are daily refits, sharper than the et-v2 walk-forward nu
 
 ## Commit record (committed before any capture from the new live job existed; hash added in a follow-up commit)
 Pre-registration commit: `11b833705f3f557454345f0fcfd25a230736b9fa` (branch `research/momentum-forward-preregistration`, 2026-11-23).
+
+## Amendment 1 (2026-11-29, owner OK): arms H4 "strict move" and H5 "skip against"
+**Written before** any outcome of the momentum test itself was computed (no H1-H3 ROI/win % exists), and before
+the 19:00 PT capture on 2026-11-29 (night D = 2026-11-30). **Seen before writing**, so stated plainly: the
+4-season factor scan (`2026-11-28-et-v1-factors-history.md`: a strict 15:00 -> 21:00 move toward the pick +5.7%,
+n 686, positive in all 4 seasons, BH q 0.093; a move against -9.8%, n 905, negative in all 4) and the live et-v1
+factor scan (`2026-11-28-et-v1-factors-live.md`: DK opener -> bet time with 19-10, against 20-32-1, on et-v1's
+21:00 bets of D = 2026-11-17..27). That live scan overlaps this test's nights D = 2026-11-24..27 (other T, other
+line, but correlated), so **H4 and H5 count only nights D >= 2026-11-30**. H1-H3, REF, the metrics, the
+continuation rule and the verdict date are unchanged.
+
+| id | bets (subset of the base cell at T) | graded at |
+|---|---|---|
+| H4 | base cell AND m defined AND m > 0 (strict: the market moved toward the pick) | WH L, P |
+| H5 | base cell AND NOT (m defined AND m < 0) (skip only when the market moved against the pick; m undefined stays in) | WH L, P |
+
+- **Test:** a second family, Holm across H4-H5 at family-wise alpha 0.05, one-sided, ROI > 0, same day-clustered
+  bootstrap (10,000 resamples, seed 0). It does not share alpha with H1-H3.
+- **Verdict:** on the same date as H1-H3 (the rule above), on the nights D >= 2026-11-30 up to it. PASS as above
+  (Holm p < alpha AND ROI > 0 in both date halves AND n >= 150); below 150 bets the arm is "inconclusive
+  (underpowered)". Expected size: H4 ~2-3 bets a night (history 2.2), so ~100-150 by mid-January: likely
+  inconclusive unless collection continues; H5 ~5 a night.
+- **Reported, not tested:** H5 minus REF on the same nights (does skipping help even if H5 stays below 0;
+  history: -1.9% vs -3.9%), and H4 vs H1's m = 0 bets.
+- **Meaning:** H4 passes -> propose a watch-only `mom-v1` (strict move) beside et-v1, as for H1. H5 passes ->
+  propose "skip when the market is against" as an et-v1 filter, watch-only first. Neither changes et-v1 now.
+- **Grading code:** the build list item 3 (importable module with tests) implements H4/H5 with H1-H3.

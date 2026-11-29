@@ -93,6 +93,14 @@ if ! uv run deepsports paper log; then
   echo "$(ts) paper log reported errors (continuing)"
 fi
 
+# Momentum forward test (watch-only, pre-registered 2026-11-23 + Amendments 1-2): record new nights
+# and grade finals into reports/momentum-forward/*.jsonl. Append-only and idempotent, so the 08:00
+# and 14:00 runs are both safe. Prints coverage counts only (no ROI before the verdict). One brief
+# read-only warehouse open after the writer steps above. Non-fatal; capped at 5 min.
+if ! timeout -k 15 300 uv run deepsports momentum-forward grade; then
+  echo "$(ts) momentum-forward grade reported errors (continuing)"
+fi
+
 # Calendar sync scrapped for now (owner, 2026-11-13; DECISIONS). The skill and `deepsports upcoming`
 # stay; nothing here calls Claude any more.
 status=0

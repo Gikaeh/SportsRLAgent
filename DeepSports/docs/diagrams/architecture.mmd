@@ -49,7 +49,7 @@ flowchart TB
 
   subgraph PIPE["Data collection: src/deepsports"]
     direction LR
-    CLI["cli.py --league nba|ncaab<br/>update · backfill · odds-history · odds-snapshot · pretip · migrate ·<br/>predict · paper log|report · injuries-backfill · prices-backfill ·<br/>ensemble-bets context|tally|table|grade · model-picks run|grade ·<br/>moon · circa read|ingest|status · books grab|status · torvik fetch|map|status ·<br/>venues fetch|build|status · odds-api-history plan|probe|pull|status|live ·<br/>momentum-freeze · early-totals · upcoming · check · serve"] --> PIPELINE["pipeline.py<br/>idempotent jobs"]
+    CLI["cli.py --league nba|ncaab<br/>update · backfill · odds-history · odds-snapshot · pretip · migrate ·<br/>predict · paper log|report · injuries-backfill · prices-backfill ·<br/>ensemble-bets context|tally|table|grade · model-picks run|grade ·<br/>moon · circa read|ingest|status · books grab|status · torvik fetch|map|status ·<br/>venues fetch|build|status · odds-api-history plan|probe|pull|status|live ·<br/>momentum-freeze · momentum-forward · early-totals · upcoming · check · serve"] --> PIPELINE["pipeline.py<br/>idempotent jobs"]
     PIPELINE --> SRC["sources/espn.py<br/>EspnBasketball(league)<br/>site + core endpoints"] --> HTTP["http.py PoliteClient<br/>1 req/s · retry/backoff"]
     PIPELINE --> PARSE["parse_espn.py<br/>pure raw → rows"] --> STORE["store.py<br/>schema + upserts"]
     QUAL["quality.py<br/>data checks"]
@@ -60,6 +60,7 @@ flowchart TB
     OAH["sources/oddsapi_history.py · oddsapi_cli.py<br/>odds-api-history plan|probe|pull|status|live<br/>night-before + morning snapshots · credit reserve<br/>live capture: college + NBA, 10 books, 30-min slots<br/>pure parsers (+ sources/oddsapi_live.py) · files only, no DuckDB (table planned)"]
     VENUES["venue_geo.py · venues_cli.py · sources/geonames.py<br/>venues fetch|build|status · offline after 2 downloads<br/>backfill games.venue_id from cached scoreboards<br/>geocode city → lat/lon · elevation · IANA tz"]
     MFREEZE["momentum_freeze.py · momentum-freeze<br/>tomorrow's college DS predictions (read-only open)<br/>+ copy of .sync/manualbets-export.json<br/>write-once, momentum forward test inputs at T"]
+    MFWD["analysis/momentum_forward · momentum-forward status|grade<br/>pre-registered momentum test at T (19:00 PT WH line)<br/>REF · H1-H3 · H4-H5 · status = coverage only<br/>grade --verdict gated · append-only jsonl"]
     CIRCA["circa/ · circa read|ingest|status<br/>iCloud inbox ingest · headless Claude transcribes<br/>validate lines · match to games (brief read-only open)<br/>no DuckDB table"]
   end
 
@@ -71,6 +72,7 @@ flowchart TB
     BOOKSFS[("books/circa|williamhill/YYYY-MM-DD.json<br/>books/raw/")]
     OAHFS[("raw/oddsapi/historical/sport/markets/regions/<br/>UTC-stamp.json.gz + ledger.jsonl<br/>raw/oddsapi/live/sport/UTC-slot.json.gz + ledger.jsonl")]
     MFREEZEFS[("reports/momentum-forward/frozen/D/HHMM/<br/>ds_predictions.json · manualbets-export.json + meta")]
+    MFWDFS[("reports/momentum-forward/<br/>nights · bets · grades.jsonl")]
     GEOFS[("raw/geonames/cities500.zip · US.zip<br/>GeoNames gazetteer dumps")]
     TORVIKFS[("raw/cbbdata/torvik_archive/YYYY.parquet<br/>2015-2025 · config/torvik_teams.csv")]
   end
@@ -186,6 +188,11 @@ flowchart TB
   CLI --> BOOKSM
   BEVENING -->|"books grab --early · early-totals log"| CLI
   CLI --> ETOT
+  CLI --> MFWD
+  MFREEZEFS -->|"frozen DS + MB at T"| MFWD
+  OAHFS -->|"live college captures"| MFWD
+  DB -->|"read-only: games · finals · closes"| MFWD
+  MFWD -->|"append-only"| MFWDFS
   BOOKSFS -->|"night-before Caesars totals"| ETOT
   BOOKSM -->|"odds-by-tournaments"| ODDSPAPI
   BOOKSM -->|"lines per book"| BOOKSFS

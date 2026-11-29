@@ -147,3 +147,13 @@ continuation rule and the verdict date are unchanged.
 - **Grading code:** the build list item 3 (importable module with tests) implements H4/H5 with H1-H3.
 
 Amendment 1 commit: `d682e3716149ef14911f5e899b9dea4318e2bca3` (branch `research/et-v1-factors-momentum-amendment`, 2026-11-29, before the 19:00 PT capture of night D = 2026-11-30).
+
+## Amendment 2 (2026-11-29): clarification of the opener O (no rule change intended)
+**Written before** any H1-H5 ROI or win % was computed and before the first real `momentum-forward grade` run
+(only coverage, counts and CLV had been printed by `status`, which the text above allows). "O_b = b's total in the
+earliest capture on D-1 (09:00 PT on) that quotes the game" is read as **b's own earliest quote of the game** in
+the captures from 09:00 PT on D-1, and that capture must be at or before T - 60 min. The other reading (the
+earliest capture in which any book quotes the game, with b required in it) would leave m undefined for most bets
+(82 of 101 base bets on D = 2026-11-24..29), because offshore books post hours before WH and DraftKings; it
+contradicts "b = `williamhill_us` when it has such an O", which ties O to b. Other readings the grading code makes
+are listed in `src/deepsports/analysis/momentum_forward.py` and `docs/DECISIONS.md` (2026-11-29).

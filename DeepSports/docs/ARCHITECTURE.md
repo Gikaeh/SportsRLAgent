@@ -67,6 +67,11 @@ diagram in the same change (see CLAUDE.md).
   process) records each bet's market context (opener, DraftKings at the bet line's time, Caesars feed, WH +
   Circa screenshots) in `reports/early-totals/context.jsonl`; describe-only.
   Watch-only, append-only records under `reports/early-totals/`, no stakes.
+- Momentum forward test grading (`deepsports momentum-forward status|grade`, by hand; `analysis/momentum_forward.py`
+  pure, `momentum_forward_cli.py` I/O): rebuilds each night at T from the live Odds API captures and the frozen
+  inputs (`reports/momentum-forward/frozen/`), one read-only warehouse open for games, finals and closes, and
+  appends `nights`/`bets`/`grades.jsonl` under `reports/momentum-forward/`. `status` shows coverage only; the
+  test (`grade --verdict`) is gated on the pre-registered verdict date.
 - Line capture (`tools/odds-snapshot.sh`, launchd `com.deepsports.odds` every 30 min at :15/:45):
   `deepsports odds-snapshot` fetches today's and tomorrow's scoreboards (NBA + college) and writes
   only `pregame` odds rows. No Claude involved. It fetches before opening the warehouse and skips

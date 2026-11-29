@@ -47,7 +47,9 @@ A new edge is an integration step: propose it, log it, then build it.
    env var is open work that needs the owner's OK (rule 7). Never print the key. The `logs/`
    CSVs hold real stakes: don't quote them outside the repo.
 3. **Bet logs are append-only history.** Never edit or delete past rows in `logs/**`; correct by
-   appending. Same for the projects' paper-trade and ensemble records.
+   appending. Same for the projects' paper-trade and ensemble records. Exception: an in-place edit
+   (e.g. filling `result` on an open row) is allowed when the owner approves that specific change;
+   ask first. Owner, 2026-11-28 (`docs/DECISIONS.md`).
 4. **No leakage.** Features use only information available before tip-off; evaluate with
    time-based (walk-forward) splits, never random ones.
 5. **Verify before "done".** Run the project's checks (in its `CLAUDE.md`). A subagent's report

@@ -662,3 +662,5 @@ def test_book_shorthand_names_match():
     assert side_score("SOUTHERN METHODIST", team("SMU", "Mustangs", "SMU")) == 2
     assert side_score("CAL BAPTIST", team("California Baptist", "Lancers")) == 1
     assert side_score("CAL BAPTIST", team("California", "Golden Bears")) == 0
+    assert norm("San José State") == "SAN JOSE ST"
+    assert side_score("SAN JOSE", team("San José State", "Spartans", "SJSU")) == 1

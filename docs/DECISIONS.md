@@ -197,3 +197,8 @@ Pre-registered test (`DeepSports/docs/results/2026-11-23-nba-totals-preregistrat
 credits): 755-739-11, ROI -3.45% [-8.50, +1.54], positive in 0 of 3 seasons. **What:** NBA night-before totals are
 dropped; no re-test on these seasons with a changed rule; the 2026-27 NBA pull is not needed. College et-v1 remains
 the only forward-tested totals rule. Results: `DeepSports/docs/results/2026-11-23-nba-totals-nt-v1-results.md`.
+
+### 2026-11-28: owner-approved in-place edits of bet logs
+**What:** `logs/**` stays append-only by default, but the owner may approve a specific in-place edit (e.g. filling
+`result` on an open row when grading). Agents ask first and never edit past rows on their own. AGENTS.md rule 3 says
+so. **Why:** the owner graded the Nov 27 college rows in place and confirmed that's allowed with their permission.

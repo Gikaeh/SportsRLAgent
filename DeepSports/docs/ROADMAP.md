@@ -118,6 +118,8 @@ at the end links to the dated results; the "why" for each step is in DECISIONS.m
   - [ ] Momentum forward test (et-v2 leads) at the 19:00 PT WH line on the live Odds API captures
         ([pre-registration](results/2026-11-23-momentum-forward-preregistration.md)): needs the live job, frozen DS/MB
         inputs at T and grading code before night 1; owner picks the continuation source by 2026-12-16
+        (Amendment 1, 2026-11-29: arms H4 strict move > 0 and H5 skip-against, from D = 2026-11-30;
+        the grading module must cover them)
 
 ### Integration with ManualBets
 - [ ] Merge step by step into one data source and one app; each step is proposed and logged in `../docs/DECISIONS.md` before it's built

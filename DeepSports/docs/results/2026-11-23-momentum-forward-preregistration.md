@@ -145,3 +145,5 @@ continuation rule and the verdict date are unchanged.
 - **Meaning:** H4 passes -> propose a watch-only `mom-v1` (strict move) beside et-v1, as for H1. H5 passes ->
   propose "skip when the market is against" as an et-v1 filter, watch-only first. Neither changes et-v1 now.
 - **Grading code:** the build list item 3 (importable module with tests) implements H4/H5 with H1-H3.
+
+Amendment 1 commit: `d682e3716149ef14911f5e899b9dea4318e2bca3` (branch `research/et-v1-factors-momentum-amendment`, 2026-11-29, before the 19:00 PT capture of night D = 2026-11-30).

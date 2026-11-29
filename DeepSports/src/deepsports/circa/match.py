@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import unicodedata
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -52,6 +53,8 @@ _BOOK_ALIASES = {
 
 
 def norm(name: str) -> str:
+    # Drop accents first (San José State -> SAN JOSE ST), else the é splits the word.
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     s = re.sub(r"[^A-Z0-9 ]", " ", name.upper().replace("&", " ").replace("'", ""))
     toks = s.split()
     if toks and toks[0] in _FIRST_TOKEN and len(toks) > 1:

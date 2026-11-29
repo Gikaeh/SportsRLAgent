@@ -247,6 +247,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser(
+        "momentum-forward",
+        help="pre-registered momentum forward test: status (coverage only) | grade [--verdict]"
+        " (watch-only; `deepsports momentum-forward -h`)",
+        add_help=False,
+    )
+
+    sub.add_parser(
         "early-totals",
         help="night-before college totals forward test et-v1: log|grade|status|context (watch-only;"
         " `deepsports early-totals -h`)",
@@ -301,6 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         from deepsports.momentum_freeze import main as freeze_main
 
         return freeze_main(argv[1:])
+    if argv[:1] == ["momentum-forward"]:  # its own parser; files + one read-only open
+        from deepsports.analysis.momentum_forward_cli import main as momentum_main
+
+        return momentum_main(argv[1:])
     if argv[:1] == ["early-totals"]:  # its own parser; files + brief read-only opens
         from deepsports.analysis.early_totals_cli import main as early_main
 

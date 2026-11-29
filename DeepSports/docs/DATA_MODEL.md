@@ -338,6 +338,16 @@ same slot skips it); nothing is ever appended or edited. No stakes.
 A missing file means that part failed at T (one line in `oddsapi-live.log`: warehouse busy after one retry, or
 no export).
 
+### `reports/momentum-forward/*.jsonl`
+Records of the momentum forward test, written by `deepsports momentum-forward grade`
+(`analysis/momentum_forward.py`, readings of the spec in its docstring). **Append-only:** the first row per key
+wins, re-runs add only new keys; rows are never edited. No stakes (1 notional unit).
+| File | Key | Contents |
+|---|---|---|
+| `nights.jsonl` | `day` | One row per night D once T + 60 min has passed: `t_slot`, `t_ts`, `t_fallback`, `status` (`ok` or why the night is out), `frozen_ds`/`frozen_mb`, `ds_source` (`frozen` \| `warehouse` fallback), `mb_created_at`, `mb_fresh`, `missing_slots` (scheduled captures absent on D-1), `counts` |
+| `bets.jsonl` | `day`, `game_id` | One row per base-cell bet at T: `side`, WH `line`/`price` (null = graded at -110), DS (`ds_total`, `ds_version`, `ds_created_at`), `mb_total`, `avg_edge`, opener `o_book`/`o_line`/`o_ts`, `b_at_t`, momentum `m` (null = undefined), H3 `best_book`/`best_line`/`best_price`, `arms` (REF, H1-H5), `segment` |
+| `grades.jsonl` | `day`, `game_id` | One row per bet whose game is final: `final_total`, `close` (latest `closing` total in 100-220), `wh0900` (WH at 0@09:00), and `wh` / `best` = {line, price, pnl, win (1/0/null push), be, clv_close, clv_0900} |
+
 ### `data/raw/oddsapi/live/<sport>/<UTC slot>.json.gz`
 The Odds API live capture (`deepsports odds-api-history live`; DATA_SOURCES.md). Envelope `{timestamp,
 snapshot_ts (both = the request time, UTC), sport, markets, scope, credits_last, credits_remaining, data:

@@ -120,6 +120,8 @@ at the end links to the dated results; the "why" for each step is in DECISIONS.m
         inputs at T and grading code before night 1; owner picks the continuation source by 2026-12-16
         (Amendment 1, 2026-11-29: arms H4 strict move > 0 and H5 skip-against, from D = 2026-11-30;
         the grading module must cover them)
+    - [x] Grading code (2026-11-29): `deepsports momentum-forward status|grade [--verdict]`
+          (`analysis/momentum_forward.py`, H1-H5, tests); first `grade` run on the real files after review
 
 ### Integration with ManualBets
 - [ ] Merge step by step into one data source and one app; each step is proposed and logged in `../docs/DECISIONS.md` before it's built

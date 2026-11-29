@@ -861,3 +861,12 @@ toward the pick wins, against loses. The owner asked to forward-test it. **What:
 `docs/results/2026-11-23-momentum-forward-preregistration.md`: H4 (m > 0) and H5 (drop m < 0), a separate Holm
 family, counted only from night D = 2026-11-30 because the live scan saw et-v1 outcomes on overlapping nights.
 No change to et-v1, H1-H3 or the verdict date.
+
+### 2026-11-29: momentum forward test grading code, readings of the pre-registration
+**Why:** build item 3 of `docs/results/2026-11-23-momentum-forward-preregistration.md`. **What:**
+`analysis/momentum_forward.py` + `deepsports momentum-forward status|grade [--verdict]`. Where the text is not
+explicit, the closest reading was taken and listed in the module docstring (no amendment). The one that matters:
+the opener O_b is b's own earliest quote in the D-1 window (09:00 to T - 60 min). The other reading (the first
+capture quoting the game with any book, b required in it) left m undefined on 82 of the first 101 base bets,
+because BetOnline/LowVig post hours before WH/DK. Chosen before any ROI was computed (`status` shows counts and
+CLV only). Rows on the real files are written only from the first `grade` run after review.

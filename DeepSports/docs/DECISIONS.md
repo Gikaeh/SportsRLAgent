@@ -937,3 +937,20 @@ amendments; the pre-registration is unchanged):
    disagreeing legs" replaces n >= 100 for F4. F4 date halves = all graded F4 legs split by night, the
    difference > 0 in each. PASS also needs the point effect > 0.
 8. Verdict from US/Eastern date 2027-04-12 with no leg pending, or with `--final`.
+
+### 2026-11-29: parlay forward F2/F3 follow the discovery code (pre-registration Amendment 1)
+**Why:** the pre-registration's F2 rest wording did not match the tested rule N05, and its F3 Pinnacle
+wording did not match the soft-line study's Circa cell. Both are fixed by Amendment 1 (orchestrator) before any
+counted game; this entry supersedes readings 4 and 5 of the entry above. **What:**
+- F2 = N05 (`situational/build.py`, `analyze.py` line 137): rest = days between the team's NBA regular-season
+  games on venue-local dates (venue tz, else UTC-5), B2B = 1; edge = min(rest, 4) - min(opp rest, 4) >= 2 and opp
+  rest <= 2 days. One deviation from N05's code: postponed/canceled rows are not counted as games played.
+- F3 = the soft-line `vs_pin` method (`softline/s2_analyze.py`, `s1_build.py`): each `books/circa/<D>.json`;
+  slot = `grabbed_at` floored to the 30-min UTC grid; the capture file of exactly that slot, used if its envelope
+  time is within 30 min of the slot (it can be up to ~26 min after the grab: Nov 23's was 11 min after); no
+  capture at the slot (weekend ~08:05 grabs) -> no F3 that day; Circa total needs equal over and under lines
+  (missing price -> -110); Pinnacle totals from events tipping after the capture, both prices, 100-220, first
+  event per game; matched among college games within 4 h; a leg counts under its game's ESPN date, once.
+- Reproduction (counts only, pre-period): 14 F3 legs on Nov 23-27 and 62 Pinnacle-quoted Circa totals, the
+  study's n = 14 and base n = 62. The earlier reading gave 33 legs because it took weekend Pinnacle quotes from
+  the previous night (22 legs on Nov 28-29) and rejected Nov 23 (capture after the grab).

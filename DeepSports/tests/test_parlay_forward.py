@@ -28,23 +28,75 @@ def test_f1_elevation_and_d1():
     assert not pf.f1_qualifies(True, True, None)
 
 
-def test_f2_rest_edge_as_written():
-    assert pf.rest_of(1) == 0 and pf.rest_of(None) is None
-    assert pf.f2_side(2, 0) == "home"
-    assert pf.f2_side(0, 2) == "away"
-    assert pf.f2_side(4, 2) == "home"  # opponent rest 2 (3 days) still counts
-    assert pf.f2_side(5, 3) is None  # opponent rest 3
-    assert pf.f2_side(1, 0) is None  # gap 1
-    assert pf.f2_side(None, 0) is None
+def test_f2_is_n05():
+    """Rest in days between games (B2B = 1); min(rest, 4) - min(opp, 4) >= 2, opp <= 2 days."""
+    assert pf.f2_side(3, 1) == "home"
+    assert pf.f2_side(1, 3) == "away"
+    assert pf.f2_side(4, 2) == "home"
+    assert pf.f2_side(7, 2) == "home"  # clipped: 4 - 2
+    assert pf.f2_side(4, 3) is None  # opponent 3 days: out (N05), gap 1 anyway
+    assert pf.f2_side(7, 3) is None  # gap 1 after the clip, opponent 3 days
+    assert pf.f2_side(2, 1) is None  # gap 1
+    assert pf.f2_side(None, 1) is None
+    assert pf.rest_edge(9, 1) == 3 and pf.rest_edge(None, 1) is None
 
 
-def test_f3_one_point_better_one_side():
-    assert pf.f3_side(140.0, 140.0, 141.0) == "over"
-    assert pf.f3_side(142.0, 142.0, 141.0) == "under"
-    assert pf.f3_side(140.5, 140.5, 141.0) is None
-    assert pf.f3_side(139.0, 143.0, 141.0) is None  # both sides: no leg
-    assert pf.f3_side(140.0, None, 141.0) == "over"
-    assert pf.f3_side(140.0, 140.0, None) is None
+def test_f3_one_point_better():
+    assert pf.f3_side(140.0, 141.0) == "over"
+    assert pf.f3_side(142.0, 141.0) == "under"
+    assert pf.f3_side(140.5, 141.0) is None
+    assert pf.f3_side(140.0, None) is None
+
+
+def test_slot_of_floors_to_half_hour():
+    t = datetime(2026, 11, 24, 22, 4, 49, tzinfo=UTC)
+    assert pf.slot_of(t) == datetime(2026, 11, 24, 22, 0, tzinfo=UTC)
+    assert pf.slot_of(t.replace(minute=47)) == datetime(2026, 11, 24, 22, 30, tzinfo=UTC)
+
+
+def test_circa_totals_needs_both_equal_sides():
+    lines = [
+        {"game_id": "1", "market": "total", "side": "over", "line": 140, "price": -105},
+        {"game_id": "1", "market": "total", "side": "under", "line": 140, "price": None},
+        {"game_id": "2", "market": "total", "side": "over", "line": 150, "price": -110},
+        {"game_id": "2", "market": "total", "side": "under", "line": 150.5, "price": -110},
+        {"game_id": "3", "market": "total", "side": "over", "line": 150, "price": -110},
+        {"game_id": "4", "market": "spread", "side": "home", "line": -3, "price": -110},
+    ]
+    assert pf.circa_totals(lines) == {"1": (140.0, -105, -110)}
+
+
+def _ev(eid, start, home, away, books):
+    return {"id": eid, "commence_time": start.strftime("%Y-%m-%dT%H:%M:%SZ"), "home_team": home,
+            "away_team": away, "bookmakers": [
+                {"key": k, "markets": [{"key": "totals", "outcomes": [
+                    {"name": "Over", "point": p, "price": po},
+                    {"name": "Under", "point": p, "price": pu}]}]}
+                for k, (p, po, pu) in books.items()]}  # fmt: skip
+
+
+def test_pinnacle_totals_rules():
+    snap = datetime(2026, 11, 24, 22, 0, 5, tzinfo=UTC)
+    tip = snap + timedelta(hours=3)
+    games = [{"game_id": "g1", "start_time_utc": tip}, {"game_id": "g2", "start_time_utc": tip}]
+
+    def match(e, cands):
+        gid = {"A": "g1", "B": "g2", "A2": "g1"}.get(e["home_team"])
+        return (gid, False) if any(g["game_id"] == gid for g in cands) else (None, False)
+
+    data = [
+        _ev("e1", tip, "A", "x", {"draftkings": (141.0, -110, -110)}),  # claims g1, no Pinnacle
+        _ev("e2", tip, "A2", "x", {"pinnacle": (140.0, -110, -110)}),  # 2nd event for g1: ignored
+        _ev("e3", tip, "B", "x", {"pinnacle": (150.0, -110, None)}),  # one price missing
+        _ev("e4", snap - timedelta(minutes=1), "B", "x", {"pinnacle": (150.0, -110, -110)}),
+    ]
+    assert pf.pinnacle_totals({"ts": snap, "data": data}, games, match) == {}
+    data[2] = _ev("e3", tip, "B", "x", {"pinnacle": (250.0, -110, -110)})  # insane total
+    assert pf.pinnacle_totals({"ts": snap, "data": data}, games, match) == {}
+    data[2] = _ev("e3", tip, "B", "x", {"pinnacle": (150.0, -110, -110)})
+    assert pf.pinnacle_totals({"ts": snap, "data": data}, games, match) == {"g2": 150.0}
+    far = [{"game_id": "g2", "start_time_utc": tip + timedelta(hours=6)}]
+    assert pf.pinnacle_totals({"ts": snap, "data": data}, far, match) == {}
 
 
 def test_f4_groups():
@@ -231,7 +283,8 @@ def build_world(tmp_path):
     tip_lo = datetime(2026, 12, 2, 0, tzinfo=UTC)
     game("g-hi", "ncaab", 2027, tip_hi, "1", "2", 80, 75, "v-hi")
     game("g-lo", "ncaab", 2027, tip_lo, "3", "4", 60, 58, "v-lo")
-    # NBA: DEN last played Nov 28 ET, BOS Nov 30 ET -> on Dec 1 DEN rest 2, BOS rest 0
+    # NBA (venue without tz -> UTC-5): DEN last played Nov 28, BOS Nov 30 -> on Dec 1 DEN 3 days,
+    # BOS 1 day (back-to-back): edge 2
     game("n-a", "nba", 2027, datetime(2026, 11, 29, 1, tzinfo=UTC), "10", "12", 100, 99, "v-nba")
     game("n-b", "nba", 2027, datetime(2026, 12, 1, 0, tzinfo=UTC), "11", "12", 100, 99, "v-nba")
     game("n-c", "nba", 2027, datetime(2026, 12, 2, 2, tzinfo=UTC), "10", "11", 110, 100, "v-nba")
@@ -336,11 +389,11 @@ def test_grade_end_to_end_idempotent(tmp_path, monkeypatch, capsys):
     assert f1["main"]["price"] == -105 and f1["alt"]["opener"]["line"] == 148.0
     assert f1["tags"]["elev_hi"] and f1["alt"]["wh2100"] is None
     f2 = by[("F2", "n-c")]
-    assert f2["side"] == "home" and f2["tags"] == {"rest": 2, "opp_rest": 0, "gap": 2}
+    assert f2["side"] == "home" and f2["tags"] == {"rest": 3, "opp_rest": 1, "gap": 2}
     assert f2["main"]["line"] == -6.0 and f2["main"]["win"] == 1  # won by 10
     f3 = by[("F3", "g-hi")]
     assert f3["side"] == "over" and f3["tags"]["pinnacle"] == 149.5
-    assert f3["main"]["line"] == 148.0 and f3["tags"]["pin_prev_day"] is False
+    assert f3["main"]["line"] == 148.0 and f3["tags"]["slot"].startswith("2026-12-01T22:00")
     f4 = by[("F4", "g-hi")]
     assert f4["side"] == "under" and f4["main"]["line"] == 152.5  # first row per game
     assert f4["tags"]["luck_defined"] and f4["tags"]["group"] in ("keep", "disagree")

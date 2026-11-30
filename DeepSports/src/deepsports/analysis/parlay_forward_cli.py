@@ -33,7 +33,7 @@ from deepsports import config
 from deepsports.analysis import momentum_forward as mf
 from deepsports.analysis import parlay_forward as pf
 from deepsports.analysis.early_totals_cli import append_jsonl, read_jsonl
-from deepsports.analysis.et_v2_lines import PT, ts
+from deepsports.analysis.et_v2_lines import PT, match_event, ts
 from deepsports.analysis.shooting_luck import game_total_luck
 from deepsports.sources.oddsapi_live import stamp_ts
 
@@ -56,12 +56,28 @@ WITH cl AS (
 ), hv AS (
     SELECT t.league, t.team_id, t.season_year, v.elevation_m
     FROM team_home_venues t LEFT JOIN venues v USING (venue_id)
+), tg AS (
+    -- F2 rest as N05 (situational/build.py): NBA regular-season games, venue-local dates
+    SELECT g.game_id, g.season_year, g.start_time_utc, t.team_id,
+           CAST(CASE WHEN v.tz IS NOT NULL THEN timezone(v.tz, g.start_time_utc)
+                     ELSE timezone('UTC', g.start_time_utc) - INTERVAL 5 HOUR END AS DATE) AS d
+    FROM games g
+    LEFT JOIN venues v ON v.venue_id = g.venue_id
+    JOIN (SELECT game_id, home_team_id AS team_id FROM games
+          UNION ALL SELECT game_id, away_team_id FROM games) t ON t.game_id = g.game_id
+    WHERE g.league = 'nba' AND g.season_type = 2
+      AND g.status NOT IN ('STATUS_POSTPONED', 'STATUS_CANCELED')
+), nr AS (
+    SELECT game_id, team_id,
+           date_diff('day', lag(d) OVER (PARTITION BY season_year, team_id
+                                         ORDER BY start_time_utc, game_id), d) AS rest
+    FROM tg
 )
 SELECT g.game_id, g.league, g.start_time_utc, g.status, g.home_score, g.away_score, g.venue_id,
        v.elevation_m,
        h.abbreviation, h.display_name, h.location, h.name, h.listed,
        a.abbreviation, a.display_name, a.location, a.name, a.listed,
-       hvh.elevation_m, hva.elevation_m, ch.rest_days, ca.rest_days,
+       hvh.elevation_m, hva.elevation_m, nh.rest, na.rest,
        cl.over_under, cl.over_price, cl.under_price, cl.spread_home, cl.spread_home_price,
        cl.spread_away_price,
        op.over_under, op.over_price, op.under_price, op.spread_home, op.spread_home_price,
@@ -74,8 +90,8 @@ LEFT JOIN hv hvh ON hvh.league = g.league AND hvh.team_id = g.home_team_id
                 AND hvh.season_year = g.season_year
 LEFT JOIN hv hva ON hva.league = g.league AND hva.team_id = g.away_team_id
                 AND hva.season_year = g.season_year
-LEFT JOIN team_game_context ch ON ch.game_id = g.game_id AND ch.team_id = g.home_team_id
-LEFT JOIN team_game_context ca ON ca.game_id = g.game_id AND ca.team_id = g.away_team_id
+LEFT JOIN nr nh ON nh.game_id = g.game_id AND nh.team_id = g.home_team_id
+LEFT JOIN nr na ON na.game_id = g.game_id AND na.team_id = g.away_team_id
 LEFT JOIN cl ON cl.game_id = g.game_id
 LEFT JOIN op ON op.game_id = g.game_id
 WHERE g.league IN ('nba', 'ncaab') AND g.season_type = 2
@@ -122,8 +138,8 @@ def load_games(con, lo: datetime, hi: datetime) -> dict[str, dict[str, Any]]:
             "away_d1": bool(r[17]),
             "home_venue_elev": r[18],
             "away_venue_elev": r[19],
-            "home_rest": pf.rest_of(r[20]),
-            "away_rest": pf.rest_of(r[21]),
+            "home_rest": None if r[20] is None else int(r[20]),
+            "away_rest": None if r[21] is None else int(r[21]),
             "close": _odds(r[22:28]),
             "opener": _odds(r[28:34]),
         }
@@ -157,19 +173,14 @@ class Captures:
                 self._cache[p] = None
         return self._cache[p]
 
-    def latest_at_or_before(self, t: datetime) -> dict | None:
-        """The capture with the latest envelope time <= t and >= t - 24 h."""
-        lo = t - pf.PIN_MAX_AGE - timedelta(minutes=15)
-        best = None
-        for p, slot in self.files.items():
-            if not lo <= slot <= t:
-                continue
-            c = self.load(p)
-            if c is None or c["ts"] is None or not (t - pf.PIN_MAX_AGE <= c["ts"] <= t):
-                continue
-            if best is None or c["ts"] > best["ts"]:
-                best = c
-        return best
+    def at_slot(self, slot: datetime) -> dict | None:
+        """The capture file named for `slot`, if its envelope time is within 30 min of it."""
+        for p, s in self.files.items():
+            if s == slot:
+                c = self.load(p)
+                if c is not None and c["ts"] is not None and abs(c["ts"] - slot) <= pf.SLOT_TOL:
+                    return c
+        return None
 
     def slot(self, day: date, t: time) -> dict | None:
         """The capture of scheduled slot `t` PT on `day` (request time within 10 minutes)."""
@@ -191,18 +202,6 @@ def load_circa(circa_dir: Path, d: date) -> dict | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) and isinstance(data.get("lines"), list) else None
-
-
-def circa_totals(data: Mapping[str, Any]) -> dict[str, dict[str, tuple[float, Any]]]:
-    """game_id -> {over|under: (line, price)} for college totals."""
-    out: dict[str, dict] = {}
-    for q in data.get("lines") or []:
-        if not isinstance(q, dict) or q.get("league") != "ncaab" or q.get("market") != "total":
-            continue
-        if q.get("side") not in ("over", "under") or q.get("line") is None:
-            continue
-        out.setdefault(str(q["game_id"]), {})[q["side"]] = (float(q["line"]), q.get("price"))
-    return out
 
 
 def et_v1_bets(path: Path) -> list[dict]:
@@ -299,7 +298,7 @@ class Evaluator:
             out.append(
                 _leg("F2", g, "spread", side, pf.spread_line(g["close"], side), "espn close",
                      alt_at={"opener": pf.spread_line(g["opener"], side)},
-                     tags={"rest": rr, "opp_rest": orr, "gap": rr - orr})
+                     tags={"rest": rr, "opp_rest": orr, "gap": pf.rest_edge(rr, orr)})
             )  # fmt: skip
         return out
 
@@ -318,56 +317,55 @@ class Evaluator:
         ]
 
     def f3(self) -> list[dict]:
-        out = []
+        """Every Circa day file from D START-1 on, as the soft-line study's `vs_pin`; each leg
+        counts under its game's own ESPN date, once (first file wins)."""
+        out, seen = [], set()
         self.f3_days = []
-        for d in self.days:
-            if not pf.in_period("ncaab", d):
+        college = [g for g in self.games.values() if g["league"] == "ncaab"]
+        first = pf.START - timedelta(days=1)
+        for i in range((self.last_day - first).days + 1):
+            d = first + timedelta(days=i)
+            data = load_circa(self.circa_dir, d)
+            if data is None:
+                if pf.in_period("ncaab", d):
+                    self.f3_days.append({"test": "F3", "day": d.isoformat(),
+                                         "status": "no Circa file"})  # fmt: skip
                 continue
             info: dict[str, Any] = {"test": "F3", "day": d.isoformat()}
             self.f3_days.append(info)
-            data = load_circa(self.circa_dir, d)
-            if data is None:
-                info["status"] = "no Circa file"
-                continue
-            grabbed = ts(data.get("grabbed_at"))
-            info["circa_grabbed_at"] = pf._iso(grabbed)
-            tots = circa_totals(data)
-            games = {
-                gid: self.games[gid]
-                for gid in tots
-                if gid in self.games
-                and self.games[gid]["day"] == d
-                and grabbed is not None
-                and self.games[gid]["tip"] > grabbed
+            grabbed = ts(data.get("grabbed_at") or data.get("read_at"))
+            tots = {
+                gid: q
+                for gid, q in pf.circa_totals(data["lines"]).items()
+                if gid in self.games and self.games[gid]["league"] == "ncaab"
             }
-            info["circa_totals"] = len(games)
-            cap = self.caps.latest_at_or_before(grabbed) if grabbed else None
+            info |= {"circa_grabbed_at": pf._iso(grabbed), "circa_totals": len(tots)}
+            slot = pf.slot_of(grabbed) if grabbed else None
+            cap = self.caps.at_slot(slot) if slot else None
+            info["slot"] = pf._iso(slot)
             if cap is None:
-                info["status"] = "no Odds API capture within 24 h before the grab"
+                info["status"] = "no Odds API capture at the grab's slot"
                 continue
-            info["pin_capture_ts"] = pf._iso(cap["ts"])
-            prev_day = cap["ts"].astimezone(PT).date() < grabbed.astimezone(PT).date()
-            quotes = mf.game_quotes(cap, self._near(d))
-            info["pin_quoted"] = 0
-            info["legs"] = 0
+            pins = pf.pinnacle_totals(cap, college, match_event)
+            info |= {"pin_capture_ts": pf._iso(cap["ts"]), "pin_quoted": 0, "legs": 0}
             info["status"] = "ok"
-            for gid, g in games.items():
-                pin = (quotes.get(gid) or {}).get(pf.PIN)
+            for gid, (pt, po, pu) in tots.items():
+                pin = pins.get(gid)
                 if pin is None:
                     continue
                 info["pin_quoted"] += 1
-                co, cu = tots[gid].get("over"), tots[gid].get("under")
-                side = pf.f3_side(co and co[0], cu and cu[0], pin[0])
-                if side is None:
+                g = self.games[gid]
+                side = pf.f3_side(pt, pin)
+                if side is None or gid in seen or not self.counted(g):
                     continue
+                seen.add(gid)
                 info["legs"] += 1
-                at = co if side == "over" else cu
                 out.append(
-                    _leg("F3", g, "total", side, at, "circa oddspapi",
-                         tags={"side": side, "circa_over": co and co[0],
-                               "circa_under": cu and cu[0], "pinnacle": pin[0],
-                               "pin_capture_ts": pf._iso(cap["ts"]),
-                               "circa_grabbed_at": pf._iso(grabbed), "pin_prev_day": prev_day})
+                    _leg("F3", g, "total", side, (pt, po if side == "over" else pu),
+                         "circa oddspapi",
+                         tags={"side": side, "circa": pt, "pinnacle": pin,
+                               "pin_capture_ts": pf._iso(cap["ts"]), "slot": pf._iso(slot),
+                               "circa_file": d.isoformat(), "circa_grabbed_at": pf._iso(grabbed)})
                 )  # fmt: skip
         return out
 
@@ -535,7 +533,7 @@ def status_text(rows, cov, f3_days, ev, now: datetime, out: Path) -> str:
     ok = [i for i in f3_days if i.get("status") == "ok"]
     lines.append(
         f"F3 sources: {len(f3_days)} days, {sum('circa_grabbed_at' in i for i in f3_days)} with a"
-        f" Circa file, {len(ok)} with a Pinnacle capture <= 24 h before the grab"
+        f" Circa file, {len(ok)} with a capture at the grab's 30-min slot"
         + (f" (last {ok[-1]['day']})" if ok else "")
     )
     for i in f3_days:

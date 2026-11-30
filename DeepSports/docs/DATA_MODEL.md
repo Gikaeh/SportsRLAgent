@@ -354,8 +354,8 @@ Records of the parlay-leg forward test F1-F4, written by `deepsports parlay-forw
 wins, re-runs add only new keys; rows are never edited. No stakes (1 notional unit).
 | File | Key | Contents |
 |---|---|---|
-| `legs.jsonl` | `test`, `day`, `game_id` | One row per qualifying leg (D = ESPN date) once it is final or 48 h past tip: `league`, `tip_utc`, `home`/`away`, `market` (total \| spread), `side`, `line_source`, `tags` (F1 `elevation_m`, `elev_hi`, `both_home_hi`; F2 `rest`, `opp_rest`, `gap`; F3 `circa_over`/`circa_under`, `pinnacle`, `pin_capture_ts`, `circa_grabbed_at`, `pin_prev_day`; F4 `group` keep \| disagree, `luck`, `luck_defined`), `state` (graded \| no_close \| no_result), `final` {home, away}, `main` = {line, price, pnl, win (1/0/null push), be} at the test's line, `alt` = secondary lines (F1 `opener`, `wh2100`; F2 `opener`) |
-| `days.jsonl` | `day` | F3 source coverage per past day D: `circa_grabbed_at`, `circa_totals`, `pin_capture_ts`, `pin_quoted`, `legs`, `status` |
+| `legs.jsonl` | `test`, `day`, `game_id` | One row per qualifying leg (D = ESPN date) once it is final or 48 h past tip: `league`, `tip_utc`, `home`/`away`, `market` (total \| spread), `side`, `line_source`, `tags` (F1 `elevation_m`, `elev_hi`, `both_home_hi`; F2 `rest`, `opp_rest` (days between games, B2B = 1), `gap` (min(rest,4) - min(opp,4)); F3 `circa`, `pinnacle`, `slot`, `pin_capture_ts`, `circa_file`, `circa_grabbed_at`; F4 `group` keep \| disagree, `luck`, `luck_defined`), `state` (graded \| no_close \| no_result), `final` {home, away}, `main` = {line, price, pnl, win (1/0/null push), be} at the test's line, `alt` = secondary lines (F1 `opener`, `wh2100`; F2 `opener`) |
+| `days.jsonl` | `day` | F3 source coverage per past Circa day file D: `circa_grabbed_at`, `circa_totals`, `slot`, `pin_capture_ts`, `pin_quoted`, `legs`, `status` |
 
 ### `data/raw/oddsapi/live/<sport>/<UTC slot>.json.gz`
 The Odds API live capture (`deepsports odds-api-history live`; DATA_SOURCES.md). Envelope `{timestamp,

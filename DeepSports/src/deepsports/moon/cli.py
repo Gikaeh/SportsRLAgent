@@ -129,8 +129,12 @@ def _circa_payload(arg: str, day: date) -> tuple[dict | None, str | None]:
     if arg == "off":
         return None, "Circa check off: reference prices shown; check Circa by hand."
     if arg == "auto":  # screenshots + OddsPapi's Circa feed, screenshots winning
+        from deepsports.circa.match import reorient_payload
+
+        # Re-oriented to the games' current home/away before the per-side merge (best effort).
         screens, why = circa_mod.load(circa_mod.default_path(day))
         grabbed, _ = circa_mod.load(circa_mod.grabbed_path(day))
+        screens, grabbed = reorient_payload(screens), reorient_payload(grabbed)
         data = circa_mod.merge(screens, grabbed)
         if data is None:
             return None, f"{why}; no Circa feed file: reference prices shown; check Circa by hand."

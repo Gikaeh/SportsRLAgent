@@ -263,6 +263,15 @@ date)`): the same `lines` entries (always matched, `rotation: null`; names are O
 `read_at`/`files`. The moon proposal (`--circa auto`) merges the Circa file with the screenshot file above,
 screenshot lines winning per game, market and side; the model-picks top 5 show both books.
 
+**Home/away is as of the match, not forever** (2026-11-29). ESPN swaps home and away on some neutral-site
+games after the lines are matched (night before to after the final), so a stored `side: "home"` can name
+the warehouse's current away team. The team names in each line stay right. Readers that pair a stored side
+with a warehouse game call `deepsports.circa.match.reorient_payload(data, con=None)` (read-only): it flips
+names and side back to the current home/away by name, drops a spread that doesn't mirror or contradicts
+the file's own moneyline, and adds `reoriented`/`dropped` counts. `model-picks run` and moon `--circa auto`
+do this. At write time `books grab` and `circa read` drop a game's spread (and, against DraftKings, its
+moneyline) that fails the same checks or sits 5+ points sign-flipped from ESPN's DraftKings line.
+
 ## Picks (2026-11-14; watch-only)
 `GET /api/picks/today`: the newest models-only picks run (`deepsports model-picks run`; weekdays 14:00,
 weekends 08:00) made in the last 36 h, for the apps' Picks button. Files only (never DuckDB). Never

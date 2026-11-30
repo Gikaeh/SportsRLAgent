@@ -889,3 +889,17 @@ the cheapest legs (~-1%); soft-line, market-behavior, recent-form and meta-model
 **What:** watch-only forward test `2026-11-29-parlay-forward-preregistration.md` (F1 altitude overs, F2 NBA
 rest edge, F3 Circa vs Pinnacle totals, F4 et-v1 luck filter), counted from D = 2026-12-01, one look after
 2027-04-11. Spread-side flips in the OddsPapi/screenshot lines go to data-engineer.
+
+### 2026-11-29: book spreads stay on the matched ESPN home/away (neutral-site flips fixed)
+**Why:** the soft-line study (`docs/results/2026-11-29-parlay-softline.md`) found sign-flipped spreads in the
+OddsPapi grabs and WH screenshot lines, mostly at neutral sites. Two causes: (1) OddsPapi copies Circa's
+handicap, which is the line of the team Circa calls Home; when OddsPapi's participant 1 is Circa's Away
+(neutral sites), the parser read it as participant 1's line (10 of 10 such markets wrong, 296 of 296 Home ones
+right; Caesars, without Home/Away tags, 665 of 665 right). 12 Circa games in `books/circa/` are affected.
+(2) ESPN swaps home and away on some neutral-site games after the lines were matched (56 college games this
+month, 25 of them before tip), so stored `side`s go stale against the warehouse: 492 stored rows (Caesars
+feed, WH and Circa screenshots, Circa feed). **What:** the parser takes the handicap from the book's Home tag;
+`books grab` and `circa read` drop a spread that doesn't mirror, contradicts the book's own moneyline, or sits
+5+ points sign-flipped from ESPN's DraftKings line (its moneyline too in that case); readers re-orient stored
+lines by team name (`circa.match.reorient_payload`, used by `model-picks run` and moon `--circa auto`). Stored
+files are history and stay as written. Contract note in `docs/API.md` (Circa).

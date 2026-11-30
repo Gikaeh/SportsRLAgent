@@ -28,7 +28,7 @@ from typing import Any
 from deepsports import config
 from deepsports.books import BOOKS, oddspapi
 from deepsports.circa.lines import FIELDS, validate_line
-from deepsports.circa.match import load_candidates, match_game
+from deepsports.circa.match import check_spreads, load_candidates, match_game
 from deepsports.circa.storage import require_mounted, today
 from deepsports.http import PoliteClient
 
@@ -93,9 +93,16 @@ def _local_day(v: Any) -> date | None:
 _SIDE = {("1", False): "home", ("2", False): "away", ("1", True): "away", ("2", True): "home"}
 
 
-def to_lines(rows: Sequence[Mapping[str, Any]], candidates: Sequence[Mapping]):
+def to_lines(
+    rows: Sequence[Mapping[str, Any]],
+    candidates: Sequence[Mapping],
+    problems: list[str] | None = None,
+):
     """(lines in the Circa contract, oriented to the warehouse game; unmatched fixture count).
-    Pure. Participant 1 is tried as home first; `match_game` flips it when the names say so."""
+    Pure. Participant 1 is tried as home first; `match_game` flips it when the names say so.
+    `check_spreads` then drops spread pairs that don't mirror and a game's spread + moneyline
+    when its home spread looks sign-flipped against ESPN's DraftKings line (reasons appended to
+    `problems`)."""
     by_fixture: dict[str, list[Mapping]] = {}
     for r in rows:
         by_fixture.setdefault(r["fixture_id"], []).append(r)
@@ -118,6 +125,9 @@ def to_lines(rows: Sequence[Mapping[str, Any]], candidates: Sequence[Mapping]):
             ln["game_id"] = game["game_id"]
             ln["league"] = game["league"]
             lines.append({k: ln[k] for k in FIELDS})
+    lines, bad = check_spreads(lines, {str(g["game_id"]): g for g in candidates})
+    if problems is not None:
+        problems.extend(bad)
     lines.sort(key=lambda q: (q["game_id"], q["market"], q["side"]))
     return lines, unmatched
 
@@ -183,7 +193,9 @@ def grab_day(
             parts.append(f"{book} FAILED")
             continue
         rows = oddspapi.parse_fixtures(fixtures, slug, oddspapi.market_index(markets))
-        lines, unmatched = to_lines(rows, cands)
+        bad: list[str] = []
+        lines, unmatched = to_lines(rows, cands, bad)
+        res.problems.extend(f"{book}: {p}" for p in bad)
         if early:
             lines = [q for q in lines if q["game_id"] in keep]
         _write(lines_path(book, day, early), {
@@ -197,6 +209,7 @@ def grab_day(
         games = len({q["game_id"] for q in lines})
         res.counts[book] = len(lines)
         parts.append(f"{book} {len(lines)} lines ({games} games" +
-                     (f", {unmatched} unmatched)" if unmatched else ")"))  # fmt: skip
+                     (f", {unmatched} unmatched" if unmatched else "") +
+                     (f", {len(bad)} spread checks failed)" if bad else ")"))  # fmt: skip
     res.message = f"{label}: " + ", ".join(parts) + f"; {client.network_requests} requests"
     return res

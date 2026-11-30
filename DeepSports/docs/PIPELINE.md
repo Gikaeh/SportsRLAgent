@@ -184,7 +184,9 @@ to act on only those, e.g. `tools/launchd/install.sh install com.deepsports.odds
   (since 2026-11-16): the same page's William Hill tab (`?book=williamhill`), stored under
   `/Volumes/ExFATStorag/DeepSports/williamhill/{screenshots,lines}/` (`DEEPSPORTS_WH_DIR`,
   `DEEPSPORTS_WH_SCREENSHOTS`, `DEEPSPORTS_WH_LINES`); no iCloud inbox. In `model-picks run`, each book's
-  screenshot lines win over its OddsPapi feed line per game, market and side. **Opening
+  screenshot lines win over its OddsPapi feed line per game, market and side, after both are re-oriented to
+  the games' current home/away (ESPN swaps some neutral-site games after the match; spread checks and
+  `reorient_payload`: docs/API.md, Circa). **Opening
   lines** (since 2026-11-16, the `books grab --early` pattern): the page's "Tomorrow (opening)" switch files
   uploads under `<book>/screenshots/early/<game day>/`; `circa read --early [--date D] --book B` reads them into
   `<book>/lines/early/<game day>.json` (no inbox). `tools/books-evening.sh` (21:00) reads William Hill's before the et-v1

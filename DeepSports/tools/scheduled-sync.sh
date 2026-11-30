@@ -101,6 +101,13 @@ if ! timeout -k 15 300 uv run deepsports momentum-forward grade; then
   echo "$(ts) momentum-forward grade reported errors (continuing)"
 fi
 
+# Parlay-leg forward test F1-F4 (watch-only, pre-registered 2026-11-29): grade final legs into
+# reports/parlay-forward/*.jsonl (append-only, idempotent; safe at 08:00 and 14:00). Prints counts
+# only (no ROI before the verdict). One brief read-only warehouse open. Non-fatal; capped at 5 min.
+if ! timeout -k 15 300 uv run deepsports parlay-forward grade; then
+  echo "$(ts) parlay-forward grade reported errors (continuing)"
+fi
+
 # Calendar sync scrapped for now (owner, 2026-11-13; DECISIONS). The skill and `deepsports upcoming`
 # stay; nothing here calls Claude any more.
 status=0

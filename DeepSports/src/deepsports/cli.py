@@ -262,6 +262,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser(
+        "parlay-forward",
+        help="pre-registered parlay-leg forward test F1-F4: status (counts only) | grade"
+        " [--verdict] (watch-only; `deepsports parlay-forward -h`)",
+        add_help=False,
+    )
+
+    sub.add_parser(
         "early-totals",
         help="night-before college totals forward test et-v1: log|grade|status|context (watch-only;"
         " `deepsports early-totals -h`)",
@@ -320,6 +327,10 @@ def main(argv: list[str] | None = None) -> int:
         from deepsports.analysis.momentum_forward_cli import main as momentum_main
 
         return momentum_main(argv[1:])
+    if argv[:1] == ["parlay-forward"]:  # its own parser; files + one read-only open
+        from deepsports.analysis.parlay_forward_cli import main as parlay_main
+
+        return parlay_main(argv[1:])
     if argv[:1] == ["early-totals"]:  # its own parser; files + brief read-only opens
         from deepsports.analysis.early_totals_cli import main as early_main
 

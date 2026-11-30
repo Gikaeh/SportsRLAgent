@@ -443,8 +443,10 @@ BUSY_EXIT = 3
 
 def _luck_module():
     """`deepsports.analysis.shooting_luck` (built separately), or None if not installed."""
+    import importlib
+
     try:
-        from deepsports.analysis import shooting_luck
+        shooting_luck = importlib.import_module("deepsports.analysis.shooting_luck")
     except ImportError:
         return None
     if not all(hasattr(shooting_luck, f) for f in ("game_total_luck", "luck_disagrees")):

@@ -121,7 +121,9 @@ at the end links to the dated results; the "why" for each step is in DECISIONS.m
         (Amendment 1, 2026-11-29: arms H4 strict move > 0 and H5 skip-against, from D = 2026-11-30;
         the grading module must cover them)
   - [ ] Parlay-leg forward test F1-F4 ([pre-registration](results/2026-11-29-parlay-forward-preregistration.md)):
-        grading module `analysis/parlay_forward.py` before the 2027-04-11 verdict
+        verdict after D 2027-04-11
+    - [x] Grading code (2026-11-29): `deepsports parlay-forward status|grade [--verdict]`
+          (`analysis/parlay_forward.py`, `analysis/shooting_luck.py`, tests); `grade` in `tools/scheduled-sync.sh`
     - [x] Grading code (2026-11-29): `deepsports momentum-forward status|grade [--verdict]`
           (`analysis/momentum_forward.py`, H1-H5, tests); first `grade` run on the real files after review
 

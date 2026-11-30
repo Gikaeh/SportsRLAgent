@@ -1,0 +1,187 @@
+"""Recent form / luck / regression-to-the-mean study (2026-11-29 parlay investigation, read-only).
+
+Pure helpers: pre-game rolling team features from strictly earlier games in the same season,
+day-clustered statistics, Benjamini-Hochberg. No network, no writes outside this folder.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+
+import numpy as np
+
+SNAP = "/Volumes/ExFATStorag/DeepSports/reports/research/2026-11-29-parlay/warehouse-snapshot.duckdb"
+LINES_NCAAB = "/Volumes/ExFATStorag/DeepSports/work/et-v2-2026-11-23/scoring/lines.json"
+DISCOVERY = (2022, 2023, 2024)
+CONFIRM = (2025, 2026)
+CLOSE_MARGIN = {"nba": 3, "ncaab": 4}  # "close game" if |margin| <= this or OT (fixed before looking)
+PYTH_EXP = {"nba": 14.0, "ncaab": 11.5}
+OT_MIN = {"nba": 252, "ncaab": 212}  # team minutes above this = overtime
+SHRINK_3PA = 300.0  # own 3P% norm: season-to-date shrunk toward prior-season rate by 300 attempts
+SHRINK_OPP3PA = 600.0  # 3P% allowed is mostly noise: shrink harder
+SHRINK_FTA = 150.0
+
+
+def rate(m, a, prior, k):
+    return (m + k * prior) / (a + k)
+
+
+def team_features(prior_games: list[dict], prev_rates: dict, league: str) -> dict:
+    """Features for the next game, from `prior_games` (this team, same season, completed, in order).
+
+    Each game dict: pts, opp, f3m, f3a, o3m, o3a, ftm, fta, oftm, ofta, tov, otov, ot, cover (team cover
+    residual vs close or None), tres (total - close total or None).
+    prev_rates: {'f3': own 3P% prior, 'o3': 3P% allowed prior, 'ft': own FT% prior, 'oft': opp FT% prior,
+    'tov': own tov/g, 'otov': forced tov/g}.
+    """
+    P = prior_games
+    n = len(P)
+    f: dict = {"n": n}
+    if n == 0:
+        return f
+    last = P[-1]
+    f["last1_cover"] = last["cover"]
+    f["last1_tres"] = last["tres"]
+    f["last1_ot"] = None if last["ot"] is None else int(last["ot"])
+    f["last1_margin"] = last["pts"] - last["opp"]
+    # ATS / OU streaks over games with a line
+    covers = [g["cover"] for g in P if g["cover"] is not None]
+    tres = [g["tres"] for g in P if g["tres"] is not None]
+    f["ats_streak"] = _streak(covers)
+    f["ou_streak"] = _streak(tres)
+    if len(covers) >= 5:
+        f["ats_mean5"] = float(np.mean(covers[-5:]))
+        f["ats_std"] = float(np.mean(covers))
+    if len(tres) >= 5:
+        f["ou_mean5"] = float(np.mean(tres[-5:]))
+        f["ou_count5"] = sum(1 for t in tres[-5:] if t > 0) - sum(1 for t in tres[-5:] if t < 0)
+    # close games and Pythagorean luck
+    cm = CLOSE_MARGIN[league]
+    cw = sum(1 for g in P if (abs(g["pts"] - g["opp"]) <= cm or g["ot"]) and g["pts"] > g["opp"])
+    cl = sum(1 for g in P if (abs(g["pts"] - g["opp"]) <= cm or g["ot"]) and g["pts"] < g["opp"])
+    f["close_net"] = cw - cl
+    if n >= 8:
+        pf = sum(g["pts"] for g in P)
+        pa = sum(g["opp"] for g in P)
+        e = PYTH_EXP[league]
+        pyth = pf**e / (pf**e + pa**e)
+        wins = sum(1 for g in P if g["pts"] > g["opp"])
+        f["pyth_luck"] = (wins / n - pyth) * n  # wins above expectation
+    # shooting / turnover luck over the last 5 vs a shrunk season-to-date norm
+    if n >= 5:
+        L5 = P[-5:]
+        cum = lambda k: sum(g[k] for g in P)  # noqa: E731
+        s = lambda k: sum(g[k] for g in L5)  # noqa: E731
+        n3 = rate(cum("f3m"), cum("f3a"), prev_rates["f3"], SHRINK_3PA)
+        no3 = rate(cum("o3m"), cum("o3a"), prev_rates["o3"], SHRINK_OPP3PA)
+        nft = rate(cum("ftm"), cum("fta"), prev_rates["ft"], SHRINK_FTA)
+        noft = rate(cum("oftm"), cum("ofta"), prev_rates["oft"], SHRINK_FTA * 2)
+        off3 = (s("f3m") - n3 * s("f3a")) * 3 / 5  # points per game above norm from own 3s
+        def3 = (s("o3m") - no3 * s("o3a")) * 3 / 5  # points per game opponents made above norm
+        ft = (s("ftm") - nft * s("fta")) / 5
+        oft = (s("oftm") - noft * s("ofta")) / 5
+        f["off3_luck"] = off3
+        f["def3_luck"] = def3
+        f["ft_luck_net"] = ft - oft
+        f["shoot_luck_net"] = off3 + ft - def3 - oft
+        f["shoot_luck_tot"] = off3 + ft + def3 + oft
+        f["off3_pct_dev"] = s("f3m") / max(s("f3a"), 1) - n3
+        ntov = (cum("tov") + 10 * prev_rates["tov"]) / (n + 10)
+        notov = (cum("otov") + 10 * prev_rates["otov"]) / (n + 10)
+        f["to_luck_net"] = (s("otov") / 5 - notov) - (s("tov") / 5 - ntov)
+    return f
+
+
+def _streak(vals):
+    """+k = last k results positive in a row, -k = negative in a row, pushes end the streak."""
+    k = 0
+    for v in reversed(vals):
+        if v > 0 and k >= 0:
+            k += 1
+        elif v < 0 and k <= 0:
+            k -= 1
+        else:
+            break
+    return k
+
+
+def cluster_ols(x, y, cl):
+    """Slope of y on x (with intercept) and its cluster-robust (CR1) SE; returns slope, se, p, n."""
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    n = len(x)
+    if n < 30:
+        return float("nan"), float("nan"), float("nan"), n
+    X = np.column_stack([np.ones(n), x])
+    XtX_inv = np.linalg.inv(X.T @ X)
+    b = XtX_inv @ X.T @ y
+    e = y - X @ b
+    groups = defaultdict(list)
+    for i, c in enumerate(cl):
+        groups[c].append(i)
+    meat = np.zeros((2, 2))
+    for idx in groups.values():
+        s = X[idx].T @ e[idx]
+        meat += np.outer(s, s)
+    G = len(groups)
+    adj = G / max(G - 1, 1) * (n - 1) / (n - 2)
+    V = adj * XtX_inv @ meat @ XtX_inv
+    se = math.sqrt(V[1, 1])
+    p = math.erfc(abs(b[1] / se) / math.sqrt(2)) if se > 0 else float("nan")
+    return float(b[1]), se, p, n
+
+
+def roi_summary(bets):
+    """bets: list of (day, season, diff) where diff>0 win, <0 loss, 0 push; all at -110.
+    Day-clustered ratio-estimator SE."""
+    if not bets:
+        return None
+    win = 100 / 110
+    by_day = defaultdict(lambda: [0.0, 0])
+    seas = defaultdict(lambda: [0.0, 0, 0, 0])
+    w = lo = 0
+    for day, s, d in bets:
+        p = win if d > 0 else (-1.0 if d < 0 else 0.0)
+        by_day[day][0] += p
+        by_day[day][1] += 1
+        seas[s][0] += p
+        seas[s][1] += 1
+        if d > 0:
+            w += 1
+            seas[s][2] += 1
+        elif d < 0:
+            lo += 1
+            seas[s][3] += 1
+    P = np.array([v[0] for v in by_day.values()])
+    N = np.array([v[1] for v in by_day.values()], float)
+    roi = P.sum() / N.sum()
+    k = len(P)
+    r = P - roi * N
+    se = math.sqrt(k / max(k - 1, 1) * (r**2).sum()) / N.sum() if k > 1 else float("nan")
+    # p for win% vs 52.38% break-even is roughly p of ROI vs 0
+    p = math.erfc(abs(roi / se) / math.sqrt(2)) if se and se > 0 else float("nan")
+    return {
+        "n": len(bets),
+        "w": w,
+        "l": lo,
+        "win": w / (w + lo) if w + lo else float("nan"),
+        "roi": roi,
+        "lo95": roi - 1.96 * se,
+        "hi95": roi + 1.96 * se,
+        "p": p,
+        "seasons": {int(s): round(v[0] / v[1] * 100, 1) for s, v in sorted(seas.items())},
+        "season_n": {int(s): v[1] for s, v in sorted(seas.items())},
+    }
+
+
+def bh(pvals):
+    m = len(pvals)
+    order = sorted(range(m), key=lambda i: pvals[i])
+    q = [0.0] * m
+    prev = 1.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]
+        prev = min(prev, pvals[i] * m / rank)
+        q[i] = prev
+    return q

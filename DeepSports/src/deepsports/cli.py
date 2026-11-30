@@ -138,8 +138,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="nba: v1.0 (default), v1.1 or v1.1i (injury-aware); "
         "ncaab: ncaab-v1 (default, >=5 games per team), "
         "ncaab-v1p (prior model, >=5 games) or ncaab-v1-early (prior model, >=1 game), "
-        "ncaab-v1.1alt (hidden altitude shadow, by name only); "
-        "comma-separated for several, ncaab: all (not the shadow)",
+        "ncaab-v1.1alt / ncaab-v1.1luck (hidden altitude / shooting-luck shadows, by name only); "
+        "comma-separated for several, ncaab: all (not the shadows)",
     )
     pr.add_argument("--days", type=int, default=14, help="predict games in the next N days")
 

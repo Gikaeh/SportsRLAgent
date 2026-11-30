@@ -969,3 +969,22 @@ grading read finals in the pick-time orientation (`ensemble_bets.as_made`, `stor
 corrected copy 9 model-pick spread/ML picks sat on games swapped since their run; strong 192-152-5 → 189-155-5,
 top unchanged. Not changed: `predictions` (home-view outputs made before a swap) and core-API `opening` rows
 whose spread and moneylines name different favorites at neutral sites (81 college openers).
+
+### 2026-11-30: shooting luck for college totals: hidden shadow `ncaab-v1.1luck` + `et-v1-luck` (owner-approved 2026-11-29)
+**Why:** the parlay form study found recent shooting luck under-corrected before the close and both models chasing
+it (miss slope ~-0.06); the owner approved a watch-only shadow like the altitude one, built only if the luck
+version is not worse on MAE out of sample in most seasons. **Backtest** (`docs/results/2026-11-30-ncaab-luck-shadow-backtest.md`,
+weekly walk-forward 2021-22 .. 2026-27 to date, 2 variants): `luck_tot` lowers total MAE in 4 of 5 full seasons
+(pooled -0.004, CI spans 0), moves the miss-vs-luck slope from -0.057 to +0.038 (it over-corrects), and the et-v1
+cell at the 21:00 WH line goes -3.7% -> -3.2% ROI (paired +18 u, CI spans 0, one season carries it). Passes the bar,
+so built. **What:** `ncaab-v1.1luck` = `ncaab-v1`'s rows, gate, win and margin fits with `luck_tot`
+(`analysis/luck_features.py`, the F4 definition in one pass) appended to the total model only; frozen
+`models/ncaab_v1_1luck/config.json` pins v1's config by SHA-256. Hidden (`HIDDEN_MODEL_VERSIONS`, so also off the
+calendar, cards, glasses and picks), accepted by name only; the scheduled sync predicts it after the altitude shadow,
+non-fatal. `et-v1-luck` runs inside `early-totals log` after et-v1-alt, files under `reports/early-totals/luck/`,
+fallbacks as et-v1-alt. Choices: (1) its summary line goes to **stderr**, so et-v1's and et-v1-alt's stdout (and
+`books-evening.sh`'s `head -1`) are byte-unchanged; the alt golden test's `--no-alt` run now also passes `--no-luck`;
+(2) the existing `shooting_luck.py` (F4's pinned port) is untouched; the bulk module reuses its functions and a test
+pins bulk == per-game; (3) `luck_tot` only, unshrunk, as backtested. Pre-registration (written and committed before
+any live row): `docs/results/2026-11-30-ncaab-luck-shadow-preregistration.md`: paired MAE <= 0 and differing-bet
+units >= 0, games through 2027-03-08, no early stop. `ncaab-v1`, et-v1, et-v1-alt and their files are unchanged.

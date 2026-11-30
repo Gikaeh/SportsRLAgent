@@ -353,7 +353,13 @@ CALIBRATED_WIN_C = 0.1
 # `--model-version all` is unchanged; the scheduled sync names it.
 ALT_VERSION = "ncaab-v1.1alt"
 ALT_CONFIG_PATH = config.ROOT / "models" / "ncaab_v1_1alt" / "config.json"
-SHADOW_VERSIONS = (ALT_VERSION,)
+# Watch-only shooting-luck shadow (owner-approved 2026-11-29; backtest docs/results/
+# 2026-11-30-ncaab-luck-shadow-backtest.md, pre-registration ...-preregistration.md): ncaab-v1
+# exactly, except the total model adds `luck_tot` (analysis/luck_features.py). Hidden and accepted
+# by name only, like the altitude shadow.
+LUCK_VERSION = "ncaab-v1.1luck"
+LUCK_CONFIG_PATH = config.ROOT / "models" / "ncaab_v1_1luck" / "config.json"
+SHADOW_VERSIONS = (ALT_VERSION, LUCK_VERSION)
 ACCEPTED_VERSIONS = (*VERSIONS, *SHADOW_VERSIONS)
 VERSION_MIN_GAMES = {
     MODEL_VERSION: MIN_GAMES_TO_PREDICT,
@@ -361,6 +367,7 @@ VERSION_MIN_GAMES = {
     EARLY_VERSION: EARLY_MIN_GAMES,
     CALIBRATED_VERSION: MIN_GAMES_TO_PREDICT,
     ALT_VERSION: MIN_GAMES_TO_PREDICT,
+    LUCK_VERSION: MIN_GAMES_TO_PREDICT,
 }
 PRIOR_MODEL_VERSIONS = (PRIOR_VERSION, EARLY_VERSION)  # one fit per run serves both gates
 SKIP_NON_D1 = "non_d1"
@@ -386,6 +393,26 @@ def load_alt_config(path: Path = ALT_CONFIG_PATH, base_path: Path = CONFIG_PATH)
     unknown = [f for f in extra if f not in ALTITUDE_FEATURES]
     if unknown or cfg.get("changed_targets") != ["total"]:
         raise ValueError(f"bad {ALT_VERSION} config: features {unknown}, targets changed")
+    return cfg
+
+
+def load_luck_config(
+    path: Path = LUCK_CONFIG_PATH, base_path: Path = CONFIG_PATH
+) -> dict[str, Any]:
+    """The frozen `ncaab-v1.1luck` config. Refuses to run if ncaab-v1's frozen config no longer
+    matches the hash recorded at creation (the shadow must stay "v1 + shooting luck")."""
+    import hashlib
+
+    from deepsports.analysis.luck_features import LUCK_FEATURES
+
+    cfg = load_config(path)
+    digest = hashlib.sha256(Path(base_path).read_bytes()).hexdigest()
+    if digest != cfg["base_config_sha256"]:
+        raise ValueError(f"{base_path} changed since {LUCK_VERSION} was frozen")
+    extra = list(cfg["total_extra_features"])
+    unknown = [f for f in extra if f not in LUCK_FEATURES]
+    if unknown or not extra or cfg.get("changed_targets") != ["total"]:
+        raise ValueError(f"bad {LUCK_VERSION} config: features {unknown}, targets changed")
     return cfg
 
 
@@ -525,6 +552,8 @@ def predict_upcoming_versions(
     - `ncaab-v1.1alt` (shadow, SHADOW_VERSIONS): ncaab-v1's rows and gate, with the frozen
       `models/ncaab_v1_1alt/config.json` altitude features added to the total model only
       (needs the `venues` table and `games.venue_id`).
+    - `ncaab-v1.1luck` (shadow): the same, with the frozen `models/ncaab_v1_1luck/config.json`
+      shooting-luck feature (`luck_tot`, from games final before the game's date) instead.
 
     Every model trains on all completed D1-vs-D1 games of all seasons. Market blend weights are
     not applied (no closing line exists before tip). Returns version -> rows with
@@ -537,7 +566,7 @@ def predict_upcoming_versions(
     out: dict[str, list[dict[str, Any]]] = {}
     v1 = cfg or load_config()
     v1_rows = None
-    if MODEL_VERSION in versions or ALT_VERSION in versions:
+    if MODEL_VERSION in versions or ALT_VERSION in versions or LUCK_VERSION in versions:
         v1_rows = live_rows(con, v1)
     if MODEL_VERSION in versions:
         out |= _version_predictions(
@@ -556,6 +585,18 @@ def predict_upcoming_versions(
             v1["choice"],
             lambda r, c: r["rt_n"] >= int(c["min_games"]),
             [ALT_VERSION],
+            total_extra=tuple(extra),
+        )
+    if LUCK_VERSION in versions:
+        from deepsports.analysis.luck_features import attach_luck, load_luck_features
+
+        lcfg = load_luck_config()
+        extra = list(lcfg["total_extra_features"])
+        out |= _version_predictions(
+            attach_luck(v1_rows, load_luck_features(con, LEAGUE), extra),
+            v1["choice"],
+            lambda r, c: r["rt_n"] >= int(c["min_games"]),
+            [LUCK_VERSION],
             total_extra=tuple(extra),
         )
     pv = [v for v in versions if v in PRIOR_MODEL_VERSIONS]

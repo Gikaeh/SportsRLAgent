@@ -24,6 +24,21 @@ average. History (`docs/results/2026-11-23-lotto-investigation.md`): et-v1's leg
 same-night sweeps ran well above chance in 2022-23 to 2024-25 but not in 2021-22 or 2025-26. Entertainment money. Legs are different games (no same-game parlays);
 check WH's own parlay payout, which can be below the product of the leg prices.
 
+## The parlay helper (2026-11-29, root `docs/DECISIONS.md`)
+Right after the lotto card, the 21:00 job sends `moon helper`: a short note of parlay-leg **ideas** for tomorrow's
+college games (not picks, no stakes; you decide), each labelled with its evidence. Games show WH's app names
+(screenshots, else the Caesars feed, else full school names) and tip time PT, sorted by time.
+1. **Altitude overs** (solid in history, forward test F1): D1 games at venues >= 1,200 m, WH's night-before total
+   if known, marked 1,500 m+ and "both teams altitude" (both home venues >= 1,200 m).
+2. **Shooting-luck flag** (lead, F4): et-v1 legs where luck disagrees, "consider leaving out of parlays". Shown only
+   when `deepsports.analysis.shooting_luck` is installed.
+3. **Cheapest padding legs**: college ML favorites at -1000 or shorter (~-1% per leg; lowers the house edge, not an
+   edge). Shown only when the night-before file has college moneylines.
+4. **Rules of thumb**: no boost -> singles; a profit boost -> 2-leg ticket; college 20+ spreads pair fav + over or
+   dog + under; avoid favorites of 12-25 and big ML dogs.
+Sources: `docs/results/2026-11-29-parlay-*.md`; F1/F4 are pre-registered in
+`docs/results/2026-11-29-parlay-forward-preregistration.md` (verdict after 2027-04-11).
+
 The `mix` tier below is no longer sent daily (the 14:00 proposal message was retired); its commands still work.
 
 ## The one thing to know
@@ -39,6 +54,7 @@ repo root, or `DEEPSPORTS_MOON_LEDGER`).
 | Command | What it does |
 |---|---|
 | `lotto [--date D] [--format text\|discord] [--dry-run]` | Tonight's lotto card for game date D (default tomorrow) from et-v1's legs; logs the first card per date |
+| `helper [--date D] [--format text\|discord]` | The parlay helper note for game date D (default tomorrow); read-only, writes nothing; exit 3 if the warehouse is busy |
 | `lotto grade` | Settles every logged card's tickets from warehouse finals (read-only); hits and $ for test and spread tickets, and the pre-registered sweep test |
 | `tiers [--budget 75 --target 1000] [--months 1]` | The risk ladder: every tier simulated side by side, best tier highlighted. `--months 1` = this month only (default 12); also on `sim` and `propose` |
 | `sim --tier bold [--edge 0.02] [--no-cash-out] [--json]` | One tier in detail; `--edge` adds a HYPOTHETICAL run next to the −vig one |

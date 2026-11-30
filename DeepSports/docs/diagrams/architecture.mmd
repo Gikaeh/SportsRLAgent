@@ -120,7 +120,7 @@ flowchart TB
     MPICKS["model_picks.py<br/>DeepSports + ManualBets vs line · strong/lean · top 5<br/>watch-only; runs in reports/model-picks/"]
     EBETS -->|"slate · grading"| MPICKS
     MBCTX --> MPICKS
-    MOON["src/deepsports/moon · deepsports moon<br/>lotto card (lotto-v2): et-v1 legs → $1 top-7 + $0.25 7-leg spread tickets, cards.jsonl · lotto grade<br/>risk ladder + sim · tiers (mix, by hand)<br/>proposals from the picks run · circa.py repricing ·<br/>append-only ledger ../logs/moon/bets.csv (edge 5)<br/>watch-only; the owner places every bet"]
+    MOON["src/deepsports/moon · deepsports moon<br/>lotto card (lotto-v2): et-v1 legs → $1 top-7 + $0.25 7-leg spread tickets, cards.jsonl · lotto grade<br/>parlay helper (helper.py): altitude overs, luck flag, ML padding, rules of thumb<br/>risk ladder + sim · tiers (mix, by hand)<br/>proposals from the picks run · circa.py repricing ·<br/>append-only ledger ../logs/moon/bets.csv (edge 5)<br/>watch-only; the owner places every bet"]
     MPICKS -->|"picks run"| MOON
   end
 
@@ -183,7 +183,7 @@ flowchart TB
   MPDAILY -->|"picks"| DISCORD
   MPDAILY -->|"circa read"| CLI
   BEVENING -->|"moon lotto"| MOON
-  BEVENING -->|"lotto card"| DISCORD
+  BEVENING -->|"lotto card · parlay helper"| DISCORD
   CLI --> CIRCA
   CLI --> BOOKSM
   BEVENING -->|"books grab --early · early-totals log"| CLI

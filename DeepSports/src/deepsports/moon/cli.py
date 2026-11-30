@@ -1,6 +1,7 @@
 """`python -m deepsports.moon`: To The Moon (betting) in the terminal. Watch-only.
 
-Subcommands: lotto (the nightly parlay card), tiers, sim, propose, log, status, grade.
+Subcommands: lotto (the nightly parlay card), helper (the parlay helper note), tiers, sim,
+propose, log, status, grade.
 Guide: docs/TO_THE_MOON.md.
 Entry point for wiring elsewhere: `main(argv) -> int`.
 """
@@ -17,7 +18,7 @@ from typing import Any
 
 from deepsports import config
 from deepsports.moon import circa as circa_mod
-from deepsports.moon import ledger, lotto, picks, sim
+from deepsports.moon import helper, ledger, lotto, picks, sim
 from deepsports.moon import tiers as tiers_mod
 
 # The owner's plan: straights + a parlay out of each month's deposit (2026-11-14 results file
@@ -414,6 +415,94 @@ def cmd_lotto(args) -> int:
     return 0
 
 
+# ---------- parlay helper ----------
+
+HELPER_GAMES_SQL = """
+WITH hv AS (
+    SELECT t.league, t.team_id, t.season_year, v.elevation_m
+    FROM team_home_venues t JOIN venues v USING (venue_id)
+)
+SELECT g.game_id, g.start_time_utc, a.display_name, h.display_name, a.listed, h.listed,
+       v.name, v.elevation_m,
+       (SELECT hv.elevation_m FROM hv WHERE hv.league = g.league AND hv.team_id = g.away_team_id
+          AND hv.season_year <= g.season_year ORDER BY hv.season_year DESC LIMIT 1),
+       (SELECT hv.elevation_m FROM hv WHERE hv.league = g.league AND hv.team_id = g.home_team_id
+          AND hv.season_year <= g.season_year ORDER BY hv.season_year DESC LIMIT 1)
+FROM games g
+JOIN teams h ON h.league = g.league AND h.team_id = g.home_team_id
+JOIN teams a ON a.league = g.league AND a.team_id = g.away_team_id
+LEFT JOIN venues v ON v.venue_id = g.venue_id
+WHERE g.league = 'ncaab' AND g.state = 'pre' AND g.season_type IN (2, 3)
+  AND CAST(timezone(?, g.start_time_utc) AS DATE) = ?
+ORDER BY g.start_time_utc, g.game_id
+"""
+HELPER_COLS = ("game_id", "tip_utc", "away", "home", "away_d1", "home_d1", "venue",
+               "elevation_m", "away_home_elev_m", "home_home_elev_m")  # fmt: skip
+BUSY_EXIT = 3
+
+
+def _luck_module():
+    """`deepsports.analysis.shooting_luck` (built separately), or None if not installed."""
+    try:
+        from deepsports.analysis import shooting_luck
+    except ImportError:
+        return None
+    if not all(hasattr(shooting_luck, f) for f in ("game_total_luck", "luck_disagrees")):
+        return None
+    return shooting_luck
+
+
+def cmd_helper(args) -> int:
+    from datetime import datetime, timedelta
+
+    import duckdb
+
+    from deepsports.books import grab
+    from deepsports.circa import load_lines
+    from deepsports.store import Store, is_lock_conflict
+
+    now = datetime.now(config.LOCAL_TZ)
+    day = date.fromisoformat(args.date) if args.date else now.date() + timedelta(days=1)
+    shots = load_lines(day, "williamhill", early=True)
+    feed = grab.load_early("williamhill", day)
+    lines = circa_mod.merge(shots, feed)
+    legs = lotto.legs_for(lotto.read_jsonl(args.et_bets or lotto.et_bets_path()), day.isoformat())
+    mod = _luck_module()
+    try:
+        st = Store(config.DB_PATH, read_only=True, lock_wait=args.lock_wait)
+    except duckdb.IOException as e:
+        if is_lock_conflict(e):
+            print(f"Parlay helper {day}: warehouse busy (a writer holds the lock); nothing sent")
+            return BUSY_EXIT
+        raise
+    luck: dict | None = None
+    try:
+        rows = st.con.execute(HELPER_GAMES_SQL, [config.LOCAL_TZ.key, day]).fetchall()
+        games = [dict(zip(HELPER_COLS, r, strict=True)) for r in rows]
+        if mod is not None:
+            luck = {}
+            for lg in legs:
+                try:
+                    v = mod.game_total_luck(st.con, lg["game_id"])
+                    luck[lg["game_id"]] = (v, v is not None and mod.luck_disagrees(lg["side"], v))
+                except Exception:  # one bad leg never blocks the note
+                    luck[lg["game_id"]] = (None, False)
+    finally:
+        st.close()
+    if not games:
+        print(f"Parlay helper {day}: no college games tomorrow; nothing sent.")
+        return 0
+    h = helper.build(
+        day.isoformat(), games, lines=lines, names=helper.names_map(shots, feed),
+        et_legs=legs, luck=luck,
+    )  # fmt: skip
+    text = helper.render(h, args.format)
+    if args.format == "discord":
+        text = f"\n{helper.SPLIT}\n".join(helper.split(text))
+    print(text)
+    return 0
+
+
 # ---------- parser ----------
 
 
@@ -436,6 +525,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="et-v1 bets.jsonl (default: reports)")  # fmt: skip
     p.add_argument("--lock-wait", type=float, default=60.0)
     p.set_defaults(fn=cmd_lotto)
+
+    p = sub.add_parser("helper", help="parlay helper note for tomorrow's college legs (watch-only)")
+    p.add_argument("--date", default=None, help="game date YYYY-MM-DD (default: tomorrow)")
+    p.add_argument("--format", choices=["text", "discord"], default="text",
+                   help=f"discord: parts of <= {helper.DISCORD_LIMIT} chars split by a "
+                   f"'{helper.SPLIT}' line")  # fmt: skip
+    p.add_argument("--et-bets", dest="et_bets", type=Path, default=None,
+                   help="et-v1 bets.jsonl (default: reports)")  # fmt: skip
+    p.add_argument("--lock-wait", type=float, default=60.0)
+    p.set_defaults(fn=cmd_helper)
 
     p = sub.add_parser("tiers", help="the risk ladder for a budget and target")
     _common(p)

@@ -66,4 +66,8 @@ Otherwise **stop** the 1H idea (log it as priced or not bettable). If Δbook >= 
 edge: its 95% CI is about ±11% ROI, so it is a direction check, not a pass test.
 
 ## Amendments
-(none yet)
+- **2026-11-29, after the pull, before any grading was looked at (coverage counts only):** the stopping rule
+  ended on the credit cap, not on 150 WH games: candidates were fetched in `candidates.csv` order, ranks 0-339
+  (the first 300 as one batch, then the next 40, 20 per stratum, which is how the cap fell under the interleaved
+  order). Every call returned at least one book and cost 10 credits (no free empty calls). Result: 170 fetched
+  per stratum, WH 1H totals on 125 big and 145 close games. No rule or threshold changed.

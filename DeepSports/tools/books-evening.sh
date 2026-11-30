@@ -66,4 +66,30 @@ if [ "$lotto_st" -eq 0 ] && printf '%s' "$lotto_msg" | grep -q "Test ticket"; th
   python3 "$HOME/.claude/tools/notify.py" --kind info "$lotto_msg" || true
 fi
 
+# Parlay helper (watch-only ideas, not picks; root docs/DECISIONS.md 2026-11-29): tomorrow's altitude
+# overs, et-v1 legs whose shooting luck disagrees, cheap ML padding legs and fixed rules of thumb.
+# Its own process after the lotto card, so it can never change the card. One brief read-only
+# warehouse open; exit 3 = busy, retried once after 2 minutes. Writes nothing. Output is split
+# into Discord-sized parts by a '<<<split>>>' line; each part is one message. Non-fatal.
+helper_run() { timeout -k 15 120 uv run --frozen deepsports moon helper --format discord 2>/dev/null; }
+helper_msg=$(helper_run); helper_st=$?
+if [ "$helper_st" -eq 3 ]; then
+  sleep 120
+  helper_msg=$(helper_run); helper_st=$?
+fi
+echo "$(ts) moon helper: $(printf '%s\n' "$helper_msg" | head -1) (exit $helper_st)"
+if [ "$helper_st" -eq 0 ] && printf '%s' "$helper_msg" | grep -q "Watch-only"; then
+  part=""
+  while IFS= read -r ln || [ -n "$ln" ]; do
+    if [ "$ln" = "<<<split>>>" ]; then
+      [ -n "$part" ] && { python3 "$HOME/.claude/tools/notify.py" --kind info "$part" || true; }
+      part=""
+    else
+      part="${part:+$part
+}$ln"
+    fi
+  done <<< "$helper_msg"
+  [ -n "$part" ] && { python3 "$HOME/.claude/tools/notify.py" --kind info "$part" || true; }
+fi
+
 exit 0

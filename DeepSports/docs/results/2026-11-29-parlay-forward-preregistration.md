@@ -90,3 +90,5 @@ the forward test would have tested something else. Changed to match the studies 
   at the capture, total 100-220, both prices present, first event per game. College totals only. This method
   reproduces the study's 14 legs on 2026-11-23..27 (counts only).
 Everything else, including the counted period, family, PASS rule and verdict date, is unchanged.
+
+Amendment 1 commit: `6117c0e4f6370aee9522993153a48230da8bcf1a` (branch `research/parlay-forward-grading`, 2026-11-29 ~22:00 PT).

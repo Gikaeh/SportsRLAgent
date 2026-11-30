@@ -69,3 +69,6 @@ that had not been played when it was found.
 
 ## Build (data-analyst, before the verdict)
 An importable grading module with tests (`analysis/parlay_forward.py`), `status` = counts and coverage only.
+
+## Commit record
+Pre-registration commit: `204b9f0531707f725ff00b641da732c556994829` (branch `research/parlay-edge-scan`, 2026-11-29 ~20:40 PT, before any D >= 2026-12-01 line or outcome existed).

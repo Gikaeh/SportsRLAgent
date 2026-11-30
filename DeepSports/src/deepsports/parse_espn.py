@@ -216,7 +216,7 @@ def parse_scoreboard(
         )
         if status["state"] == "pre":
             for o in comp.get("odds") or []:
-                odds.append(_scoreboard_odds(e["id"], o, captured_at))
+                odds.append(_scoreboard_odds(e["id"], o, captured_at, home["team"]["id"]))
     return games, odds
 
 
@@ -239,7 +239,9 @@ def parse_scoreboard_venues(raw: dict) -> list[dict[str, Any]]:
     return rows
 
 
-def _scoreboard_odds(game_id: str, o: dict, captured_at: datetime) -> dict[str, Any]:
+def _scoreboard_odds(
+    game_id: str, o: dict, captured_at: datetime, home_team_id: str | None = None
+) -> dict[str, Any]:
     ml = o.get("moneyline") or {}
     return {
         "game_id": game_id,
@@ -252,6 +254,7 @@ def _scoreboard_odds(game_id: str, o: dict, captured_at: datetime) -> dict[str, 
         "home_moneyline": parse_moneyline(((ml.get("home") or {}).get("close") or {}).get("odds")),
         "away_moneyline": parse_moneyline(((ml.get("away") or {}).get("close") or {}).get("odds")),
         **_site_prices(o, "close"),  # `close` = the current line while the game is upcoming
+        "home_team_id": home_team_id,  # ESPN home at capture: the orientation of the values
     }
 
 

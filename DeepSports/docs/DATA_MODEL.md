@@ -51,7 +51,8 @@ erDiagram
                    double spread_home
                    double over_under
                    int spread_home_price
-                   int over_price }
+                   int over_price
+                   varchar home_team_id }
   injury_captures { varchar game_id PK
                     varchar team_id PK
                     timestamptz captured_at PK
@@ -138,6 +139,21 @@ PK (`game_id`, `source`, `captured_at`).
 | `home_moneyline`, `away_moneyline` | American odds |
 | `spread_home_price`, `spread_away_price` | American price of each side of the spread (e.g. -111 / -109). Since 2026-11-06 |
 | `over_price`, `under_price` | American price of the over / under. Since 2026-11-06 |
+| `home_team_id` | The team ESPN called home **when the row was captured** (scoreboard rows: from the same response; summary/core-API rows: the game's home at insert). Never changed after the insert. NULL only on rows from before 2026-11-30 until `deepsports odds-orient` stamps them |
+
+**Orientation (2026-11-30).** ESPN swaps home and away on some neutral-site games after we captured
+lines (56 college games in November 2026, a few back and forth). The values `spread_home`, the two
+moneylines and the two spread prices always follow the game's **current** `games.home_team_id`, so
+readers need nothing extra; totals never change. `Store.upsert_games` flips a game's rows when its
+stored home/away come back reversed, and `Store.add_odds` does the same (and swaps the `games` row's
+teams and scores) when a scoreboard row is stamped with the stored away team (`odds-snapshot` sees the
+swap before `update` does). A pregame row is also stored when only its stamp differs from the latest
+row, so the rows date each swap. `home_team_id` therefore answers "which team was home at time T"
+(`store.home_teams_at`: the stamp of the latest pregame row at or before T): graders use it to read a
+pick's `side` in the orientation it was made in (`ensemble_bets.as_made`, model-picks and ensemble
+grading, moon `grade`). Check: `deepsports check`, "pregame odds follow the game's current home/away".
+Known gap: ESPN core-API `opening` rows on neutral-site games can carry a spread and moneylines that
+name different favorites (81 of 966 college neutral-site openers since 2025-10); not changed here.
 Prices are NULL whenever the source omits them; anything that isn't a valid American price
 (|x| < 100) is stored as NULL. `opening`/`closing` rows written before 2026-11-06 were filled
 offline from the raw cache by `deepsports prices-backfill` (no refetch): each row takes the prices of
@@ -376,6 +392,7 @@ mismatch rolls everything back. Running it again is a no-op. Read-only opens nev
 
 | Date | Change |
 |---|---|
+| 2026-11-30 | `odds_snapshots` gains nullable `home_team_id` (capture stamp; rebuild on the next writer open, existing rows NULL until `deepsports odds-orient` stamps them and flips the 632 pregame rows captured before a home/away swap) |
 | 2026-11-06 | `odds_snapshots` gains nullable `spread_home_price`, `spread_away_price`, `over_price`, `under_price` (rebuild on the next writer open; existing rows start with NULL prices; `opening`/`closing` history filled by `deepsports prices-backfill`, no schema change) |
 | 2026-11-04 | New `paper_bets` table and `paper_results` view (created on the next writer open; no rebuild) |
 | 2026-11 | League-scoped team keys: `teams` PK (`team_id`) → (`league`, `team_id`); `teams.listed`; `league` on `team_game_stats`, `player_game_stats`, `injury_captures`, `injury_reports`; `team_game_context` partitions by league and gains a `league` column |

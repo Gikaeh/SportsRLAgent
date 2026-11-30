@@ -91,6 +91,27 @@ def run_checks(db: Store) -> list[Check]:
         Check("games reference known teams", n, f"{n} games (often All-Star/exhibitions)", False)
     )
 
+    # ESPN swaps home/away on some neutral-site games after lines were captured; stored values
+    # must follow the current games.home_team_id (Store.upsert_games / add_odds flip them, and
+    # `deepsports odds-orient` fixed the rows from before 2026-11-30). ESPN's `details` names the
+    # favorite by abbreviation, so a pregame row whose spread sign disagrees is mis-oriented.
+    fav = "rtrim(regexp_replace(o.details, ' [-+0-9.]+$', ''))"
+    n = q(f"""
+        SELECT count(*) FROM odds_snapshots o JOIN games g USING (game_id)
+        JOIN teams h ON h.league = g.league AND h.team_id = g.home_team_id
+        JOIN teams a ON a.league = g.league AND a.team_id = g.away_team_id
+        WHERE o.source = 'pregame' AND o.spread_home <> 0 AND h.abbreviation <> a.abbreviation
+          AND (({fav} = h.abbreviation AND o.spread_home > 0)
+               OR ({fav} = a.abbreviation AND o.spread_home < 0))
+    """).fetchone()[0]
+    checks.append(
+        Check(
+            "pregame odds follow the game's current home/away",
+            n,
+            f"{n} rows whose spread sign contradicts ESPN's details (run `deepsports odds-orient`)",
+        )
+    )
+
     n = q(
         f"SELECT count(*) FROM games g WHERE {FINAL} AND (home_score IS NULL OR away_score IS NULL)"
     ).fetchone()[0]

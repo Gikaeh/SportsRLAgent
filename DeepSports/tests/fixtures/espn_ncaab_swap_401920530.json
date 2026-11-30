@@ -1,0 +1,425 @@
+{
+ "_note": "real data, trimmed: ESPN ncaab scoreboard 2026-11-26 event 401920530 (cached after the final; ESPN has St. John's home) and the warehouse odds_snapshots rows for the game as stored before the 2026-11-30 fix (the first pregame row was captured while ESPN had Louisville home)",
+ "event": {
+  "id": "401920530",
+  "date": "2026-11-27T02:00Z",
+  "name": "Louisville Cardinals at St. John's Red Storm",
+  "season": {
+   "year": 2027,
+   "type": 2,
+   "slug": "regular-season"
+  },
+  "status": {
+   "clock": 0.0,
+   "displayClock": "0:00",
+   "period": 2,
+   "type": {
+    "id": "3",
+    "name": "STATUS_FINAL",
+    "state": "post",
+    "completed": true,
+    "description": "Final",
+    "detail": "Final",
+    "shortDetail": "Final"
+   }
+  },
+  "competitions": [
+   {
+    "id": "401920530",
+    "date": "2026-11-27T02:00Z",
+    "neutralSite": true,
+    "venue": {
+     "id": "4005",
+     "fullName": "Michelob ULTRA Arena",
+     "address": {
+      "city": "Las Vegas",
+      "state": "NV"
+     },
+     "indoor": true
+    },
+    "competitors": [
+     {
+      "id": "2599",
+      "uid": "s:40~l:41~t:2599",
+      "type": "team",
+      "order": 0,
+      "homeAway": "home",
+      "winner": false,
+      "team": {
+       "id": "2599",
+       "abbreviation": "SJU",
+       "displayName": "St. John's Red Storm",
+       "location": "St. John's",
+       "name": "Red Storm",
+       "shortDisplayName": "St John's"
+      },
+      "score": "90",
+      "curatedRank": {
+       "current": 13
+      }
+     },
+     {
+      "id": "97",
+      "uid": "s:40~l:41~t:97",
+      "type": "team",
+      "order": 1,
+      "homeAway": "away",
+      "winner": true,
+      "team": {
+       "id": "97",
+       "abbreviation": "LOU",
+       "displayName": "Louisville Cardinals",
+       "location": "Louisville",
+       "name": "Cardinals",
+       "shortDisplayName": "Louisville"
+      },
+      "score": "93",
+      "curatedRank": {
+       "current": 25
+      }
+     }
+    ],
+    "broadcasts": [
+     {
+      "market": "national",
+      "names": [
+       "ESPN2"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "odds_rows": [
+  {
+   "game_id": "401920530",
+   "source": "closing",
+   "captured_at": "2026-11-27 08:01:16.579076-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 159.5,
+   "home_moneyline": -125,
+   "away_moneyline": 105,
+   "spread_home_price": -108,
+   "spread_away_price": -112,
+   "over_price": -115,
+   "under_price": -105
+  },
+  {
+   "game_id": "401920530",
+   "source": "opening",
+   "captured_at": "2026-11-26 18:00:00-08:00",
+   "provider": "DraftKings",
+   "details": null,
+   "spread_home": 4.5,
+   "over_under": 157.5,
+   "home_moneyline": -205,
+   "away_moneyline": 170,
+   "spread_home_price": -102,
+   "spread_away_price": -118,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-24 23:15:09.459465-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -4.5",
+   "spread_home": 4.5,
+   "over_under": 157.5,
+   "home_moneyline": 170,
+   "away_moneyline": -205,
+   "spread_home_price": -118,
+   "spread_away_price": -102,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 08:45:09.293792-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -4.5",
+   "spread_home": -4.5,
+   "over_under": 157.5,
+   "home_moneyline": -205,
+   "away_moneyline": 170,
+   "spread_home_price": -102,
+   "spread_away_price": -118,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 10:45:06.267092-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -3.5",
+   "spread_home": -3.5,
+   "over_under": 157.5,
+   "home_moneyline": -180,
+   "away_moneyline": 150,
+   "spread_home_price": -105,
+   "spread_away_price": -115,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 11:45:06.041777-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 157.5,
+   "home_moneyline": -170,
+   "away_moneyline": 142,
+   "spread_home_price": -118,
+   "spread_away_price": -102,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 12:15:07.158677-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 157.5,
+   "home_moneyline": -162,
+   "away_moneyline": 136,
+   "spread_home_price": -112,
+   "spread_away_price": -108,
+   "over_price": -110,
+   "under_price": -110
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 14:15:09.183428-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 158.5,
+   "home_moneyline": -155,
+   "away_moneyline": 130,
+   "spread_home_price": -105,
+   "spread_away_price": -115,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 14:45:09.185372-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 158.5,
+   "home_moneyline": -155,
+   "away_moneyline": 130,
+   "spread_home_price": -105,
+   "spread_away_price": -115,
+   "over_price": -112,
+   "under_price": -108
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 15:15:09.436096-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 158.5,
+   "home_moneyline": -148,
+   "away_moneyline": 124,
+   "spread_home_price": 100,
+   "spread_away_price": -120,
+   "over_price": -112,
+   "under_price": -108
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 18:15:08.551751-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 159.5,
+   "home_moneyline": -142,
+   "away_moneyline": 120,
+   "spread_home_price": 100,
+   "spread_away_price": -120,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-25 20:45:07.075818-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 161.5,
+   "home_moneyline": -155,
+   "away_moneyline": 130,
+   "spread_home_price": -120,
+   "spread_away_price": 100,
+   "over_price": -105,
+   "under_price": -115
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 04:15:05.665703-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 160.5,
+   "home_moneyline": -142,
+   "away_moneyline": 120,
+   "spread_home_price": -102,
+   "spread_away_price": -118,
+   "over_price": -112,
+   "under_price": -108
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 05:45:08.467081-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 161.5,
+   "home_moneyline": -142,
+   "away_moneyline": 120,
+   "spread_home_price": -108,
+   "spread_away_price": -112,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 06:15:08.246902-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 161.5,
+   "home_moneyline": -142,
+   "away_moneyline": 120,
+   "spread_home_price": -112,
+   "spread_away_price": -108,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 06:45:03.233709-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 161.5,
+   "home_moneyline": -130,
+   "away_moneyline": 110,
+   "spread_home_price": -115,
+   "spread_away_price": -105,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 07:15:06.326697-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -2.5",
+   "spread_home": -2.5,
+   "over_under": 161.5,
+   "home_moneyline": -130,
+   "away_moneyline": 110,
+   "spread_home_price": -102,
+   "spread_away_price": -118,
+   "over_price": -108,
+   "under_price": -112
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 08:15:02.999444-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 161.5,
+   "home_moneyline": -130,
+   "away_moneyline": 110,
+   "spread_home_price": -115,
+   "spread_away_price": -105,
+   "over_price": -105,
+   "under_price": -115
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 08:45:08.302250-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 160.5,
+   "home_moneyline": -130,
+   "away_moneyline": 110,
+   "spread_home_price": -115,
+   "spread_away_price": -105,
+   "over_price": -115,
+   "under_price": -105
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 09:45:08.666207-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 160.5,
+   "home_moneyline": -125,
+   "away_moneyline": 105,
+   "spread_home_price": -110,
+   "spread_away_price": -110,
+   "over_price": -115,
+   "under_price": -105
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 16:15:05.833423-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 160.5,
+   "home_moneyline": -120,
+   "away_moneyline": 100,
+   "spread_home_price": -108,
+   "spread_away_price": -112,
+   "over_price": -115,
+   "under_price": -105
+  },
+  {
+   "game_id": "401920530",
+   "source": "pregame",
+   "captured_at": "2026-11-26 17:45:06.762684-08:00",
+   "provider": "Draft Kings",
+   "details": "SJU -1.5",
+   "spread_home": -1.5,
+   "over_under": 159.5,
+   "home_moneyline": -120,
+   "away_moneyline": 100,
+   "spread_home_price": -108,
+   "spread_away_price": -112,
+   "over_price": -112,
+   "under_price": -108
+  }
+ ]
+}

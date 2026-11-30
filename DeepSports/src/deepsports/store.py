@@ -1,5 +1,6 @@
 """DuckDB warehouse. Schema is documented in docs/DATA_MODEL.md; keep them in sync."""
 
+import contextlib
 import json
 import logging
 import time
@@ -11,7 +12,7 @@ from typing import Any
 
 import duckdb
 
-from deepsports import config
+from deepsports import config, odds_orient
 from deepsports.parse_espn import LINE_MATCH_COLS
 from deepsports.venues import VENUE_CITIES
 
@@ -113,6 +114,10 @@ TABLES: dict[str, str] = {
     spread_away_price INTEGER,
     over_price INTEGER,
     under_price INTEGER,
+    -- ESPN's home team when the row was captured (2026-11-30 on; legacy rows stamped by
+    -- `deepsports odds-orient`). The values above always follow games.home_team_id: a row
+    -- whose stamp is the game's current away team was captured before ESPN swapped home/away.
+    home_team_id VARCHAR,
     PRIMARY KEY (game_id, source, captured_at)
     """,
     "ingest_runs": """
@@ -553,7 +558,50 @@ ODDS_VALUE_COLS = (
     "away_moneyline",
     *ODDS_PRICE_COLS,
 )
-ODDS_COLS = ("game_id", "source", "captured_at", "details", *ODDS_VALUE_COLS)
+ODDS_COLS = ("game_id", "source", "captured_at", "details", *ODDS_VALUE_COLS, "home_team_id")
+# A new pregame row is stored when its values or its capture stamp differ from the latest one,
+# so a swap ESPN shows on the scoreboard always leaves a dated row.
+DEDUPE_COLS = (*ODDS_VALUE_COLS, "home_team_id")
+
+
+def flip_odds_set(alias: str = "") -> str:
+    """SQL SET list flipping a stored row's values to the other team's view
+    (`odds_orient.flip_values`); `alias` qualifies the right-hand columns (UPDATE ... FROM)."""
+    p = f"{alias}." if alias else ""
+    return (
+        f"spread_home = -{p}spread_home, home_moneyline = {p}away_moneyline, "
+        f"away_moneyline = {p}home_moneyline, spread_home_price = {p}spread_away_price, "
+        f"spread_away_price = {p}spread_home_price"
+    )
+
+
+def has_column(con: duckdb.DuckDBPyConnection, table: str, column: str) -> bool:
+    return bool(
+        con.execute(
+            "SELECT count(*) FROM duckdb_columns() WHERE table_name = ? AND column_name = ?",
+            [table, column],
+        ).fetchone()[0]
+    )
+
+
+def home_teams_at(
+    con: duckdb.DuckDBPyConnection, pairs: Iterable[tuple[str, datetime]]
+) -> dict[tuple, str | None]:
+    """`Store.home_teams_at` on any connection (read-only ones too). All None on a warehouse
+    without capture stamps yet."""
+    pairs = sorted(set(pairs))
+    if not pairs or not has_column(con, "odds_snapshots", "home_team_id"):
+        return dict.fromkeys(pairs)
+    out = {}
+    for gid, at in pairs:
+        row = con.execute(
+            "SELECT home_team_id FROM odds_snapshots WHERE game_id = ? AND source = 'pregame'"
+            " AND captured_at <= ? AND home_team_id IS NOT NULL"
+            " ORDER BY captured_at DESC LIMIT 1",
+            [gid, at],
+        ).fetchone()
+        out[(gid, at)] = row[0] if row else None
+    return out
 
 
 def is_lock_conflict(exc: BaseException) -> bool:
@@ -739,7 +787,163 @@ class Store:
         ]
 
     def upsert_games(self, rows: Iterable[dict[str, Any]]) -> int:
-        return self._upsert("games", rows)
+        """Upsert games. A game whose stored home/away come back the other way round (ESPN
+        swaps some neutral-site games) has its odds rows flipped in the same transaction, so
+        `odds_snapshots` values keep following `games.home_team_id`."""
+        rows = list(rows)
+        stored = self._game_sides(r["game_id"] for r in rows)
+        swapped = sorted(
+            {
+                r["game_id"]
+                for r in rows
+                if (s := stored.get(r["game_id"])) is not None
+                and s[0] != s[1]
+                and s == (r.get("away_team_id"), r.get("home_team_id"))
+            }
+        )
+        if not swapped:
+            return self._upsert("games", rows)
+        with self._transaction():
+            self._flip_odds(swapped)
+            n = self._upsert("games", rows)
+        log.warning("ESPN swapped home/away on %d games; odds flipped: %s", len(swapped), swapped)
+        return n
+
+    @contextlib.contextmanager
+    def _transaction(self):
+        self.con.execute("BEGIN TRANSACTION")
+        try:
+            yield
+        except BaseException:
+            self.con.execute("ROLLBACK")
+            raise
+        self.con.execute("COMMIT")
+
+    def _game_sides(self, game_ids: Iterable[str]) -> dict[str, tuple[str, str]]:
+        ids = sorted(set(game_ids))
+        if not ids:
+            return {}
+        rows = self.con.execute(
+            "SELECT game_id, home_team_id, away_team_id FROM games WHERE list_contains(?, game_id)",
+            [ids],
+        ).fetchall()
+        return {g: (h, a) for g, h, a in rows}
+
+    def _flip_odds(self, game_ids: list[str]) -> None:
+        """Flip every odds row of these games to the other team's view (capture stamps stay)."""
+        self.con.execute(
+            f"UPDATE odds_snapshots SET {flip_odds_set()} WHERE list_contains(?, game_id)",
+            [game_ids],
+        )
+
+    def _orient_incoming(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Stamp rows without `home_team_id` with the game's current home team (summary and
+        core-API rows are fetched in ESPN's current orientation). A scoreboard row stamped with
+        the stored away team means ESPN swapped the game after `games` was written (e.g. seen
+        first by `odds-snapshot`, which writes no games): swap the game's teams and scores
+        there and flip its stored odds, in one transaction, before the new rows go in."""
+        sides = self._game_sides(r["game_id"] for r in rows)
+        swaps = sorted(
+            {
+                r["game_id"]
+                for r in rows
+                if r.get("home_team_id") is not None
+                and (s := sides.get(r["game_id"])) is not None
+                and r["home_team_id"] == s[1] != s[0]
+            }
+        )
+        if swaps:
+            with self._transaction():
+                self._flip_odds(swaps)
+                self.con.execute(
+                    "UPDATE games SET home_team_id = away_team_id, away_team_id = home_team_id, "
+                    "home_score = away_score, away_score = home_score, updated_at = ? "
+                    "WHERE list_contains(?, game_id)",
+                    [datetime.now(UTC), swaps],
+                )
+            log.warning(
+                "ESPN swapped home/away on %d games (scoreboard odds): %s", len(swaps), swaps
+            )
+            sides = self._game_sides(r["game_id"] for r in rows)
+        for r in rows:
+            if r.get("home_team_id") is None and r["game_id"] in sides:
+                r["home_team_id"] = sides[r["game_id"]][0]
+        return rows
+
+    def orient_legacy_odds(self, dry_run: bool = False) -> dict[str, int]:
+        """One-time correction (`deepsports odds-orient`) for rows stored before capture stamps
+        existed (`home_team_id` NULL). A pregame row whose ESPN `details` contradicts its spread
+        sign under the game's current home/away (`odds_orient.capture_swapped`; rows without
+        evidence take the nearest call of the same game, `infer_swapped`) was captured before a
+        swap: its values are flipped and it is stamped with the team ESPN then called home.
+        Every other legacy row is stamped with the current home team, values unchanged
+        (opening/closing rows are fetched after the final, in the current orientation).
+        Idempotent: only NULL-stamped rows are touched. Returns {rows, flipped, games}."""
+        cur = self.con.execute(
+            """
+            SELECT o.game_id, o.source, o.captured_at, o.details, o.spread_home,
+                   g.home_team_id, g.away_team_id, h.abbreviation, a.abbreviation
+            FROM odds_snapshots o JOIN games g USING (game_id)
+            LEFT JOIN teams h ON h.league = g.league AND h.team_id = g.home_team_id
+            LEFT JOIN teams a ON a.league = g.league AND a.team_id = g.away_team_id
+            WHERE o.home_team_id IS NULL
+            ORDER BY o.game_id, o.source, o.captured_at
+            """
+        )
+        groups: dict[tuple[str, str], list[tuple]] = {}
+        for row in cur.fetchall():
+            groups.setdefault((row[0], row[1]), []).append(row)
+        plan = []
+        for (_, source), rs in groups.items():
+            calls = [False] * len(rs)
+            if source == "pregame":
+                ev = [odds_orient.capture_swapped(r[3], r[4], r[7], r[8]) for r in rs]
+                calls = odds_orient.infer_swapped(ev)
+            plan += [
+                {
+                    "game_id": r[0],
+                    "source": r[1],
+                    "captured_at": r[2],
+                    "swapped": sw,
+                    "stamp": r[6] if sw else r[5],
+                }  # fmt: skip
+                for r, sw in zip(rs, calls, strict=True)
+            ]
+        flipped = {p["game_id"] for p in plan if p["swapped"]}
+        report = {"rows": len(plan), "flipped": sum(p["swapped"] for p in plan),
+                  "games": len(flipped)}  # fmt: skip
+        if dry_run or not plan:
+            return report
+        key = (
+            "o.game_id = p.game_id AND o.source = p.source AND o.captured_at = p.captured_at"
+            " AND o.home_team_id IS NULL"
+        )
+        with self._transaction():
+            self.con.execute(
+                "CREATE OR REPLACE TEMP TABLE _orient (game_id VARCHAR, source VARCHAR, "
+                "captured_at TIMESTAMPTZ, swapped BOOLEAN, stamp VARCHAR)"
+            )
+            self._types.pop("_orient", None)
+            self._pks.pop("_orient", None)
+            self._write("_orient", plan, mode="insert")
+            self.con.execute(
+                f"UPDATE odds_snapshots o SET {flip_odds_set('o')} FROM _orient p "
+                f"WHERE {key} AND p.swapped"
+            )
+            self.con.execute(
+                f"UPDATE odds_snapshots o SET home_team_id = p.stamp FROM _orient p WHERE {key}"
+            )
+            self.con.execute("DROP TABLE _orient")
+        return report
+
+    def home_teams_at(self, pairs: Iterable[tuple[str, datetime]]) -> dict[tuple, str | None]:
+        """(game_id, time) -> the team ESPN called home then: the capture stamp of the game's
+        latest stamped pregame row at or before that time (None without one). Graders read a
+        pick's `side` in the orientation it was made in (`odds_orient.as_of_final`)."""
+        return home_teams_at(self.con, pairs)
+
+    def has_column(self, table: str, column: str) -> bool:
+        return has_column(self.con, table, column)
 
     def upsert_team_stats(self, rows: Iterable[dict[str, Any]]) -> int:
         return self._upsert("team_game_stats", rows)
@@ -750,7 +954,7 @@ class Store:
     def add_odds(self, rows: Iterable[dict[str, Any]]) -> int:
         """Pregame odds form a time series, but only store a snapshot when the line moved.
         Closing odds keep one row per game. Missing columns (e.g. prices) are stored as NULL."""
-        rows = [{c: r.get(c) for c in ODDS_COLS} for r in rows]
+        rows = self._orient_incoming([{c: r.get(c) for c in ODDS_COLS} for r in rows])
         closing = [r for r in rows if r["source"] == "closing"]
         pregame = [r for r in rows if r["source"] != "closing"]
         kept = []
@@ -766,7 +970,7 @@ class Store:
             last = {
                 (g, src): tuple(vals)
                 for g, src, *vals in self.con.execute(
-                    f"SELECT game_id, source, {', '.join(ODDS_VALUE_COLS)} FROM odds_snapshots "
+                    f"SELECT game_id, source, {', '.join(DEDUPE_COLS)} FROM odds_snapshots "
                     "WHERE source <> 'closing' AND list_contains(?, game_id) "
                     "QUALIFY row_number() OVER "
                     "(PARTITION BY game_id, source ORDER BY captured_at DESC) = 1",
@@ -774,7 +978,7 @@ class Store:
                 ).fetchall()
             }
             for r in sorted(pregame, key=lambda r: r["captured_at"]):
-                key, vals = (r["game_id"], r["source"]), tuple(r[c] for c in ODDS_VALUE_COLS)
+                key, vals = (r["game_id"], r["source"]), tuple(r[c] for c in DEDUPE_COLS)
                 if last.get(key) != vals:
                     kept.append(r)
                     last[key] = vals

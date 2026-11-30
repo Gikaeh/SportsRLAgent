@@ -1067,15 +1067,39 @@ def summarize_graded(graded: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def load_finals(con: duckdb.DuckDBPyConnection, game_ids: Sequence[str]) -> dict[str, dict]:
+    """game_id -> {home_score, away_score[, home_team_id, away_team_id]} for final games (team
+    ids when the table has them, for `as_made`)."""
+    from deepsports.store import has_column
+
     if not game_ids:
         return {}
+    ids = ", home_team_id, away_team_id" if has_column(con, "games", "home_team_id") else ""
     rows = _rows(
         con,
-        f"""SELECT game_id, home_score, away_score FROM games
+        f"""SELECT game_id, home_score, away_score{ids} FROM games
             WHERE completed AND status = 'STATUS_FINAL' AND game_id IN ({_marks(game_ids)})""",
         list(game_ids),
     )
     return {r["game_id"]: r for r in rows}
+
+
+def as_made(
+    con: duckdb.DuckDBPyConnection,
+    finals: Mapping[str, Mapping[str, Any]],
+    made_at: datetime | str | None,
+) -> dict[str, dict]:
+    """`finals` in the home/away orientation ESPN used when the picks were made (`made_at`):
+    ESPN swaps some neutral-site games later, and a pick's `side` and spread line refer to the
+    orientation at pick time (docs/DATA_MODEL.md, `odds_snapshots.home_team_id`). Scores of a
+    swapped game are exchanged and `swapped` is set; without a time, unchanged."""
+    from deepsports.odds_orient import as_of_final
+    from deepsports.store import home_teams_at
+
+    if made_at is None or not finals:
+        return {g: dict(f) for g, f in finals.items()}
+    at = datetime.fromisoformat(made_at) if isinstance(made_at, str) else made_at
+    homes = home_teams_at(con, [(g, at) for g in finals])
+    return {g: as_of_final(f, homes.get((g, at))) for g, f in finals.items()}
 
 
 # ---------- run directory I/O ----------
@@ -1217,6 +1241,15 @@ def table_run(run: Path) -> str:
     return render_table(json.loads((run / "tally.json").read_text()), slate)
 
 
+def run_created_at(run: Path) -> str | None:
+    """When a run's slate was built (its `slate.json` `created_at`), the orientation its picks'
+    sides refer to; None if unreadable."""
+    try:
+        return json.loads((run / "slate.json").read_text()).get("created_at")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def grade_runs(con: duckdb.DuckDBPyConnection, root: Path = RUNS_DIR) -> dict[str, Any]:
     """Grade every tallied run: the majority picks (1 unit each) and each agent's own picks,
     overall and per context version (runs from before versioning count as ctx-v1)."""
@@ -1230,7 +1263,7 @@ def grade_runs(con: duckdb.DuckDBPyConnection, root: Path = RUNS_DIR) -> dict[st
         ids = {p["game_id"] for p in t["majority"]} | {
             p["game_id"] for ps in t["picks"].values() for p in ps
         }
-        finals = load_finals(con, sorted(ids))
+        finals = as_made(con, load_finals(con, sorted(ids)), run_created_at(tf.parent))
         for p in t["majority"]:
             if p["game_id"] in finals:
                 consensus[ver].append(grade_pick(p, finals[p["game_id"]]))

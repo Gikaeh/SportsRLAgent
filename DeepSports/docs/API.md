@@ -271,6 +271,11 @@ names and side back to the current home/away by name, drops a spread that doesn'
 the file's own moneyline, and adds `reoriented`/`dropped` counts. `model-picks run` and moon `--circa auto`
 do this. At write time `books grab` and `circa read` drop a game's spread (and, against DraftKings, its
 moneyline) that fails the same checks or sits 5+ points sign-flipped from ESPN's DraftKings line.
+Audit of the other readers (2026-11-30): no API endpoint serves stored book lines (`/api/circa/screenshots/today`
+returns counts; `/api/picks/today` serves a run's own `picks.json` + `slate.json`, written together in one
+orientation, with team names); the early-totals, context and lotto readers use totals only (orientation-free)
+or the book's own team names for display. No contract change. Warehouse odds (game cards, `odds_*` fields)
+always follow the game's current home/away (DATA_MODEL.md, `odds_snapshots`, "Orientation").
 
 ## Picks (2026-11-14; watch-only)
 `GET /api/picks/today`: the newest models-only picks run (`deepsports model-picks run`; weekdays 14:00,

@@ -38,6 +38,7 @@ from deepsports.analysis.betting.grading import clv, profit_on_win
 from deepsports.analysis.betting.loaders import load_odds, sane_lines
 from deepsports.analysis.ensemble_bets import (
     _short_tip,
+    as_made,
     grade_pick,
     label,
     load_finals,
@@ -453,15 +454,25 @@ def best_book(pick: Mapping[str, Any]) -> dict[str, Any] | None:
     return best
 
 
+def _as_made_close(close: Mapping[str, Any] | None, swapped: bool | None) -> dict | None:
+    """The closing row (current home/away) in the pick-time orientation (`as_made`)."""
+    if close is None or not swapped:
+        return None if close is None else dict(close)
+    from deepsports.odds_orient import flip_values
+
+    return flip_values(close)
+
+
 TOP_GROUPS = ("top", "top_books", "top_books_dk")
 
 
 def grade_picks(
     con: duckdb.DuckDBPyConnection, runs: Sequence[Mapping[str, Any]]
 ) -> dict[str, Any]:
-    """Grade runs ({"run", "picks", "top"}) at each pick's line and price, 1 unit per pick, with
-    CLV vs the closing row. Groups: top, strong, lean; also per league and per run. Unfinished
-    games count as pending.
+    """Grade runs ({"run", "picks", "top"[, "created_at"]}) at each pick's line and price, 1 unit
+    per pick, with CLV vs the closing row. With `created_at`, finals and closes are read in the
+    home/away orientation of that time (`as_made`: ESPN swaps some neutral-site games later).
+    Groups: top, strong, lean; also per league and per run. Unfinished games count as pending.
 
     Bettable price: `top_books` grades each top pick that has a Circa/William Hill quote at the
     better of those quotes (`best_book`: line and price); `top_books_dk` is the same picks at the
@@ -474,7 +485,7 @@ def grade_picks(
     quotes = {"top_picks": 0, "with_quote": 0, "by_book": {}}
     for r in runs:
         ids = sorted({p["game_id"] for p in r["picks"]} | {p["game_id"] for p in r["top"]})
-        finals = load_finals(con, ids)
+        finals = as_made(con, load_finals(con, ids), r.get("created_at"))
         closes = load_closes(con, ids)
         mine: dict[str, list[dict]] = {"top": [], "all": [], "top_books": []}
         for name, ps in (("top", r["top"]), ("all", r["picks"])):
@@ -488,7 +499,8 @@ def grade_picks(
                 if p["game_id"] not in finals:
                     pending += name == "all"
                     continue
-                final, close = finals[p["game_id"]], closes.get(p["game_id"])
+                final = finals[p["game_id"]]
+                close = _as_made_close(closes.get(p["game_id"]), final.get("swapped"))
                 g = grade_pick(p, final)
                 g["clv"] = pick_clv(p, close)
                 graded = [(name if name == "top" else p["tier"], g)]
@@ -536,5 +548,6 @@ def grade_runs(con: duckdb.DuckDBPyConnection, root: Path = RUNS_DIR) -> dict[st
     runs = []
     for f in sorted(root.glob("*/picks.json")):
         r = json.loads(f.read_text())
-        runs.append({"run": f.parent.name, "picks": r["picks"], "top": r["top"]})
+        runs.append({"run": f.parent.name, "picks": r["picks"], "top": r["top"],
+                     "created_at": r.get("created_at")})  # fmt: skip
     return grade_picks(con, runs)

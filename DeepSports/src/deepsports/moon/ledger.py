@@ -32,6 +32,7 @@ from typing import Any
 from deepsports import config
 from deepsports.analysis.betting.grading import outcome
 from deepsports.moon.sim import decimal
+from deepsports.odds_orient import as_of_final
 
 COLUMNS = [
     "id", "created_at", "kind", "ref", "month", "tier", "book", "league", "game_id", "bet",
@@ -436,12 +437,22 @@ def bet_legs(bet: Mapping[str, str]) -> list[dict[str, Any]]:
              "line": bet["line"]}]  # fmt: skip
 
 
-def settle(bet: Mapping[str, str], finals: Mapping[str, Mapping[str, Any]]):
-    """(result, legs_results) when every leg's game is final, else None (pure)."""
+def settle(
+    bet: Mapping[str, str],
+    finals: Mapping[str, Mapping[str, Any]],
+    homes_then: Mapping[str, str | None] | None = None,
+):
+    """(result, legs_results) when every leg's game is final, else None (pure). `homes_then`
+    (game_id -> ESPN's home team when the bet was logged, `bet_homes`) reads each leg's `side`
+    in that orientation, for games ESPN swapped home/away on later (`odds_orient.as_of_final`)."""
     legs = bet_legs(bet)
     if any(lg["game_id"] not in finals for lg in legs):
         return None
-    res = [grade_leg(lg, finals[lg["game_id"]]) for lg in legs]
+    homes_then = homes_then or {}
+    res = [
+        grade_leg(lg, as_of_final(finals[lg["game_id"]], homes_then.get(lg["game_id"])))
+        for lg in legs
+    ]
     if "loss" in res:
         return "loss", res
     if all(r == "push" for r in res):
@@ -455,13 +466,18 @@ def grade(
     path: Path | None = None,
     now: datetime | None = None,
     dry_run: bool = False,
+    homes_then: Mapping[tuple[str, str], str | None] | None = None,
 ) -> list[dict[str, Any]]:
     """Append a result row for every open bet whose games are all final. `finals` maps
-    game_id -> {home_score, away_score} (e.g. `ensemble_bets.load_finals` on a read-only
-    connection). Returns the rows appended (or that would be, with dry_run)."""
+    game_id -> {home_score, away_score[, home_team_id, away_team_id]} (e.g.
+    `ensemble_bets.load_finals` on a read-only connection); `homes_then` maps (bet id,
+    game_id) -> ESPN's home team when the bet was logged (`bet_home_pairs` +
+    `store.home_teams_at`). Returns the rows appended (or that would be, with dry_run)."""
     out = []
+    homes_then = homes_then or {}
     for bet in open_bets(read_rows(path)):
-        s = settle(bet, finals)
+        mine = {g: h for (b, g), h in homes_then.items() if b == bet["id"]}
+        s = settle(bet, finals, mine)
         if s is None:
             continue
         result, legs_res = s
@@ -479,6 +495,20 @@ def grade(
                 note="graded from warehouse finals",
             )
         )
+    return out
+
+
+def bet_home_pairs(rows: Sequence[Mapping[str, str]]) -> dict[tuple[str, str], tuple]:
+    """(bet id, game_id) -> (game_id, logged time) for every leg of the open bets, the keys
+    `store.home_teams_at` takes (rows without a parseable `created_at` are left out)."""
+    out = {}
+    for b in open_bets(rows):
+        try:
+            at = datetime.fromisoformat(b["created_at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        for lg in bet_legs(b):
+            out[(b["id"], lg["game_id"])] = (lg["game_id"], at)
     return out
 
 

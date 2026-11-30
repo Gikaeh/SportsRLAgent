@@ -348,6 +348,15 @@ wins, re-runs add only new keys; rows are never edited. No stakes (1 notional un
 | `bets.jsonl` | `day`, `game_id` | One row per base-cell bet at T: `side`, WH `line`/`price` (null = graded at -110), DS (`ds_total`, `ds_version`, `ds_created_at`), `mb_total`, `avg_edge`, opener `o_book`/`o_line`/`o_ts`, `b_at_t`, momentum `m` (null = undefined), H3 `best_book`/`best_line`/`best_price`, `arms` (REF, H1-H5), `segment` |
 | `grades.jsonl` | `day`, `game_id` | One row per bet whose game is final: `final_total`, `close` (latest `closing` total in 100-220), `wh0900` (WH at 0@09:00), and `wh` / `best` = {line, price, pnl, win (1/0/null push), be, clv_close, clv_0900} |
 
+### `reports/parlay-forward/*.jsonl`
+Records of the parlay-leg forward test F1-F4, written by `deepsports parlay-forward grade`
+(`analysis/parlay_forward.py`, readings of the spec in its docstring). **Append-only:** the first row per key
+wins, re-runs add only new keys; rows are never edited. No stakes (1 notional unit).
+| File | Key | Contents |
+|---|---|---|
+| `legs.jsonl` | `test`, `day`, `game_id` | One row per qualifying leg (D = ESPN date) once it is final or 48 h past tip: `league`, `tip_utc`, `home`/`away`, `market` (total \| spread), `side`, `line_source`, `tags` (F1 `elevation_m`, `elev_hi`, `both_home_hi`; F2 `rest`, `opp_rest`, `gap`; F3 `circa_over`/`circa_under`, `pinnacle`, `pin_capture_ts`, `circa_grabbed_at`, `pin_prev_day`; F4 `group` keep \| disagree, `luck`, `luck_defined`), `state` (graded \| no_close \| no_result), `final` {home, away}, `main` = {line, price, pnl, win (1/0/null push), be} at the test's line, `alt` = secondary lines (F1 `opener`, `wh2100`; F2 `opener`) |
+| `days.jsonl` | `day` | F3 source coverage per past day D: `circa_grabbed_at`, `circa_totals`, `pin_capture_ts`, `pin_quoted`, `legs`, `status` |
+
 ### `data/raw/oddsapi/live/<sport>/<UTC slot>.json.gz`
 The Odds API live capture (`deepsports odds-api-history live`; DATA_SOURCES.md). Envelope `{timestamp,
 snapshot_ts (both = the request time, UTC), sport, markets, scope, credits_last, credits_remaining, data:

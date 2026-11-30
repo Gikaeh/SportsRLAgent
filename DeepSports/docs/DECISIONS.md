@@ -903,3 +903,37 @@ feed, WH and Circa screenshots, Circa feed). **What:** the parser takes the hand
 5+ points sign-flipped from ESPN's DraftKings line (its moneyline too in that case); readers re-orient stored
 lines by team name (`circa.match.reorient_payload`, used by `model-picks run` and moon `--circa auto`). Stored
 files are history and stay as written. Contract note in `docs/API.md` (Circa).
+
+### 2026-11-29: parlay-leg forward test F1-F4: grading code and its readings of the spec
+**Why:** build item of `docs/results/2026-11-29-parlay-forward-preregistration.md`, written before any counted
+game. **What:** `analysis/shooting_luck.py` (F4 input; equivalent to the form study's `form_lib.py` +
+`build.py`: identical on 400 sampled real games and on a synthetic fixture that runs the vendored,
+hash-checked copy), `analysis/parlay_forward.py` (pure) + `parlay_forward_cli.py`
+(`deepsports parlay-forward status|grade [--verdict [--final]]`), append-only
+`reports/parlay-forward/{legs,days}.jsonl`; `grade` runs in `tools/scheduled-sync.sh` after the momentum
+grade. `status` shows counts and coverage only. Readings where the text is not explicit (closest reading; not
+amendments; the pre-registration is unchanged):
+1. D = the US/Eastern date of the warehouse tip for every test (et-v1's `game_date` is the Pacific date and is
+   not used). "Postseason excluded" = `season_type = 2`; college conference tournaments before 2027-03-08 stay in.
+2. Close = the latest `closing` row by `captured_at`, opener = the earliest `opening` row; the needed field must
+   be on that row, else the leg is recorded as `no_close` and is not in n. Price from that row, else -110.
+3. F1 "both teams D1" = `teams.listed`; venue elevation = `venues.elevation_m` via `games.venue_id` (neutral
+   sites count, "no other filter"). Secondary "both teams' home venues" = `team_home_venues` (most home games
+   that season). WH secondary = the 21:00 PT D-1 capture (request within 10 min), WH over point and price.
+4. F2 rest = `team_game_context.rest_days - 1` (US/Eastern days; capped at 7 days, which cannot change a
+   qualification since the opponent's rest must be <= 2; the season's first game has no rest). The spec's
+   "opponent's rest <= 2" (up to 3 days between games) is applied as written, although the discovery rule N05
+   used opponent rest <= 2 *days* (and clipped both at 4): F2 as written is a slightly wider rule than N05.
+5. F3: Circa line = the over (under) line for the game in `books/circa/<D>.json`, games tipping after
+   `grabbed_at` only (a later grab the same day overwrites the file; the file's own `grabbed_at` is used).
+   Pinnacle = the capture with the latest envelope timestamp at or before `grabbed_at`; it must be no older
+   than 24 h (how "both sources exist" on D is read) and must quote the game itself (no fall back to an
+   earlier capture). Both sides qualifying -> no leg. Totals only, so the neutral-site spread flips do not
+   matter. On weekends the grab is ~08:05 PT, before the 09:00 capture, so Pinnacle comes from D-1 21:30
+   (tagged `pin_prev_day`, reported as a secondary split).
+6. F4: et-v1 rows with `rule_version = et-v1`, first row per `game_id`; luck from completed games with box
+   scores and ESPN date < D, computed when the leg is recorded (after the final).
+7. n = graded legs, pushes included; no final 48 h after tip -> `no_result`, out of n. F4's "n >= 40
+   disagreeing legs" replaces n >= 100 for F4. F4 date halves = all graded F4 legs split by night, the
+   difference > 0 in each. PASS also needs the point effect > 0.
+8. Verdict from US/Eastern date 2027-04-12 with no leg pending, or with `--final`.

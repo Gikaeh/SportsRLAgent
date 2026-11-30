@@ -72,6 +72,13 @@ diagram in the same change (see CLAUDE.md).
   inputs (`reports/momentum-forward/frozen/`), one read-only warehouse open for games, finals and closes, and
   appends `nights`/`bets`/`grades.jsonl` under `reports/momentum-forward/`. `status` shows coverage only; the
   test (`grade --verdict`) is gated on the pre-registered verdict date.
+- Parlay-leg forward test grading (`deepsports parlay-forward status|grade`; `analysis/parlay_forward.py` pure,
+  `parlay_forward_cli.py` I/O, `analysis/shooting_luck.py` for F4): F1 college overs at venues >= 1,200 m, F2 NBA
+  rest edge ATS, F3 Circa vs Pinnacle college totals, F4 et-v1 legs split by shooting luck. One read-only
+  warehouse open (games, venues, `team_game_context` rest, closes/openers, box scores), the Circa grab files,
+  the Odds API live captures and `reports/early-totals/bets.jsonl`; appends `legs`/`days.jsonl` under
+  `reports/parlay-forward/`. `status` shows counts and coverage only; `grade --verdict` is gated on D 2027-04-11.
+  `grade` runs in `tools/scheduled-sync.sh` right after the momentum grade.
 - Line capture (`tools/odds-snapshot.sh`, launchd `com.deepsports.odds` every 30 min at :15/:45):
   `deepsports odds-snapshot` fetches today's and tomorrow's scoreboards (NBA + college) and writes
   only `pregame` odds rows. No Claude involved. It fetches before opening the warehouse and skips

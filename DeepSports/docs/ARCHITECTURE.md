@@ -191,6 +191,9 @@ diagram in the same change (see CLAUDE.md).
   `../logs/moon/bets.csv` (`ledger.py`, edge 5; grading reads finals read-only and appends result rows).
   `lotto.py` (since 2026-11-23, the default play): the nightly parlay card from et-v1's legs (rule lotto-v2: $1 top-7 test
   ticket + $0.25 7-leg spread tickets), logged to `reports/moon/lotto/cards.jsonl` and sent by `tools/books-evening.sh`; `moon lotto grade`.
+  `helper.py` (2026-11-29): the parlay helper note sent right after the card (`moon helper`; altitude overs, et-v1
+  shooting-luck flag via `analysis/shooting_luck.py` when present, ML padding legs, rules of thumb; one read-only
+  warehouse open, writes nothing).
   Not served by the API. Guide: [TO_THE_MOON.md](TO_THE_MOON.md).
 - `ensemble_bets.py` + `/ensemble-betting` skill + `bettor` agent: a watch-only vote (by hand only since 2026-11-13). `ensemble-bets
   context` builds a slate (games tipping 1 h to N days out with a pregame line: lines + prices, line

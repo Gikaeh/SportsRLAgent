@@ -202,3 +202,14 @@ the only forward-tested totals rule. Results: `DeepSports/docs/results/2026-11-2
 **What:** `logs/**` stays append-only by default, but the owner may approve a specific in-place edit (e.g. filling
 `result` on an open row when grading). Agents ask first and never edit past rows on their own. AGENTS.md rule 3 says
 so. **Why:** the owner graded the Nov 27 college rows in place and confirmed that's allowed with their permission.
+
+### 2026-11-29: parlay helper in the nightly 21:00 message
+Owner-approved. **What:** after the lotto card, `tools/books-evening.sh` runs `deepsports moon helper` and sends a
+short watch-only note for tomorrow's college games: altitude overs (venue >= 1,200 m; solid in history, forward test
+F1), et-v1 legs whose shooting luck disagrees (lead, F4; only once `analysis/shooting_luck.py` exists), college ML
+favorites at -1000 or shorter as padding legs (lowers the house edge, not an edge; only when the night-before file
+has moneylines) and fixed rules of thumb. Ideas only: no stakes, nothing logged, nothing placed (rule 1). Its own
+subcommand and process, so it can never change the pre-registered lotto card or its file. **Why:** the
+2026-11-29 parlay investigation (`DeepSports/docs/results/2026-11-29-parlay-*.md`) found one solid leg type and a
+few leads; the owner wants them in front of him when he builds parlays. Using them is not evidence; the
+pre-registered test (`2026-11-29-parlay-forward-preregistration.md`) decides.

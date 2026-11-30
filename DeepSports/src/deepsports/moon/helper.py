@@ -210,8 +210,8 @@ def render(h: Mapping[str, Any], fmt: str = "text") -> str:
                 f"luck {d['luck']:+.1f}: consider leaving out of parlays"
             )
         if not lk["disagree"]:
-            n = lk["checked"]
-            out.append(f"- none of {n} et-v1 leg{'s' * (n != 1)} checked" if n else "- no legs")
+            k = lk["checked"]
+            out.append(f"- none of {k} et-v1 leg{'s' * (k != 1)} checked" if k else "- no legs")
         if lk["unknown"]:
             out.append(f"- luck unknown for {lk['unknown']} leg(s)")
     if h["padding"] is not None:

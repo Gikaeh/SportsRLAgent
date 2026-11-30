@@ -43,6 +43,8 @@ HIST_COST = 10  # credits per market per region per historical snapshot
 LIVE_COST = 1
 RAW_SUBDIR = Path("oddsapi") / "historical"
 LIVE_SUBDIR = Path("oddsapi") / "live"
+# Historical per-event odds (period markets such as totals_h1 exist only on the event endpoint).
+EVENT_SUBDIR = RAW_SUBDIR / "events"
 LEDGER_NAME = "ledger.jsonl"
 # Scheduled live capture (owner-approved 2026-11-23): 10 books bill as one region.
 LIVE_BOOKMAKERS = (
@@ -270,6 +272,20 @@ def cache_path(
     return combo_dir(sport, markets, regions, raw_dir, bookmakers) / f"{file_stamp(ts)}.json.gz"
 
 
+def event_cache_path(
+    sport: str,
+    event_id: str,
+    markets: Sequence[str],
+    regions: Sequence[str],
+    ts: datetime,
+    raw_dir: Path | None = None,
+    bookmakers: Sequence[str] | None = None,
+) -> Path:
+    """RAW_DIR/oddsapi/historical/events/<sport>/<markets>/<scope>/<event_id>/<stamp>.json.gz"""
+    base = (raw_dir or config.RAW_DIR) / EVENT_SUBDIR / sport / ",".join(markets)
+    return base / scope_label(regions, bookmakers) / event_id / f"{file_stamp(ts)}.json.gz"
+
+
 def read_cached(path: Path) -> Any:
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         return json.load(fh)
@@ -420,6 +436,32 @@ def fetch_historical(
     data, credits = _get(client, f"{BASE}/historical/sports/{sport}/odds", params)
     if not isinstance(data, dict) or "data" not in data:
         raise OddsApiError(f"historical {sport} {iso(ts)}: unexpected response shape")
+    return data, credits
+
+
+def fetch_historical_event(
+    client: PoliteClient,
+    key: str,
+    sport: str,
+    event_id: str,
+    ts: datetime,
+    markets: Sequence[str],
+    regions: Sequence[str],
+    bookmakers: Sequence[str] | None = None,
+) -> tuple[dict[str, Any], Credits]:
+    """GET /v4/historical/sports/{sport}/events/{id}/odds: {timestamp, previous_timestamp,
+    next_timestamp, data: event} at or before `ts`. Billed 10 x markets returned x regions."""
+    params = {
+        "apiKey": key,
+        **scope_params(regions, bookmakers),
+        "markets": ",".join(markets),
+        "oddsFormat": "american",
+        "date": iso(ts),
+    }
+    url = f"{BASE}/historical/sports/{sport}/events/{event_id}/odds"
+    data, credits = _get(client, url, params)
+    if not isinstance(data, dict) or "data" not in data:
+        raise OddsApiError(f"historical event {sport} {iso(ts)}: unexpected response shape")
     return data, credits
 
 

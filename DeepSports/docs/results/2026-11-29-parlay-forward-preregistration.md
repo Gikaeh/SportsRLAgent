@@ -72,3 +72,21 @@ An importable grading module with tests (`analysis/parlay_forward.py`), `status`
 
 ## Commit record
 Pre-registration commit: `204b9f0531707f725ff00b641da732c556994829` (branch `research/parlay-edge-scan`, 2026-11-29 ~20:40 PT, before any D >= 2026-12-01 line or outcome existed).
+
+## Amendment 1 (2026-11-29 ~22:00 PT): F2 and F3 aligned with the rules the studies tested
+**Written before** any game of the counted period (D >= 2026-12-01) had a line or outcome; no F1-F4 result exists.
+The grading build showed that two rules above, as worded, differ from the rules the studies actually tested, so
+the forward test would have tested something else. Changed to match the studies exactly:
+- **F2 (= study rule N05):** rest = days between the team's regular-season games on venue-local dates
+  (back-to-back = 1). Bet the rested team ATS when min(rest, 4) - min(opponent rest, 4) >= 2 AND opponent
+  rest <= 2. Replaces "days since the previous game minus 1" and "opponent's rest <= 2" (which allowed up to 3
+  days between games and had no cap). One stated difference from N05's code: postponed or cancelled games do not
+  count as games played (N05 counted them, about 4 a season).
+- **F3 (= the soft-line study's Circa cell):** one Circa grab file per D (`books/circa/<D>.json`); its
+  `grabbed_at` floored to the 30-minute UTC grid gives a slot, and Pinnacle's quote comes only from the Odds API
+  live capture of that slot, used if its timestamp is within 30 min of the slot (it may be a few minutes after
+  the grab). No fallback to an earlier capture: a day without that capture (e.g. weekend 08:05 grabs, no 08:00
+  capture) has no F3 legs. Circa: over and under points equal, missing price -> -110. Pinnacle: game not started
+  at the capture, total 100-220, both prices present, first event per game. College totals only. This method
+  reproduces the study's 14 legs on 2026-11-23..27 (counts only).
+Everything else, including the counted period, family, PASS rule and verdict date, is unchanged.

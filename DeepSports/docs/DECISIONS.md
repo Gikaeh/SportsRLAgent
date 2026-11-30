@@ -903,3 +903,18 @@ feed, WH and Circa screenshots, Circa feed). **What:** the parser takes the hand
 5+ points sign-flipped from ESPN's DraftKings line (its moneyline too in that case); readers re-orient stored
 lines by team name (`circa.match.reorient_payload`, used by `model-picks run` and moon `--circa auto`). Stored
 files are history and stay as written. Contract note in `docs/API.md` (Circa).
+
+### 2026-11-30: warehouse odds follow the game's current home/away; rows carry a capture stamp
+**Why:** follow-up to 2026-11-29. ESPN swapped home/away on 56 college games after we captured pregame lines, so
+632 `odds_snapshots` pregame rows were mis-signed (spreads, moneylines, spread prices) against `games`, and
+graders read a pick's `side` against the final's current home/away. **Options:** (a) team ids on each row,
+oriented at read time, would touch ~15 readers and the views; (b) a one-time fix plus swap detection keeps
+the one invariant every reader already assumes. **What:** (b) plus a stamp. `odds_snapshots.home_team_id` =
+ESPN's home at capture (never changed); values always follow `games.home_team_id`; `upsert_games` and `add_odds`
+flip a swapped game's rows (`add_odds` also swaps the `games` row when `odds-snapshot` sees the swap first); a
+stamp change stores a row, so the rows date each swap. `deepsports odds-orient` (one-time, writer) stamps legacy
+rows and flips those whose ESPN `details` favorite contradicts the spread sign. Model-picks, ensemble and moon
+grading read finals in the pick-time orientation (`ensemble_bets.as_made`, `store.home_teams_at`): on the
+corrected copy 9 model-pick spread/ML picks sat on games swapped since their run; strong 192-152-5 → 189-155-5,
+top unchanged. Not changed: `predictions` (home-view outputs made before a swap) and core-API `opening` rows
+whose spread and moneylines name different favorites at neutral sites (81 college openers).

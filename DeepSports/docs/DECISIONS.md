@@ -870,3 +870,22 @@ the opener O_b is b's own earliest quote in the D-1 window (09:00 to T - 60 min)
 capture quoting the game with any book, b required in it) left m undefined on 82 of the first 101 base bets,
 because BetOnline/LowVig post hours before WH/DK. Chosen before any ROI was computed (`status` shows counts and
 CLV only). Rows on the real files are written only from the first `grade` run after review.
+
+### 2026-11-29: parlay meta-model: no combined model beats the market; no pick list built
+**Why:** the owner asked for anything that gives an edge on parlay legs. A walk-forward meta-model (6 regularized
+configs chosen on training seasons only) over DS + MB numbers, line/price, book dispersion, pre-bet moves and team
+to-date form was scored on 7 bet sets (college + NBA, totals + spreads, WH 21:00 D-1 and ESPN close). Out of sample
+its log loss is equal to or worse than the no-vig market in every set, and the training-chosen margin rule places
+few bets, losing at the 21:00 line. Top-2/3 college legs per night beat random same-night legs (p 0.01-0.06) but
+fail in 2025-26 and don't survive 12-test correction. **What:** no rule, model or pick list changes. Results in
+`docs/results/2026-11-29-parlay-meta-model.md`; module `analysis/leg_meta.py`. A top-k forward test needs a
+pre-registration if the owner wants one.
+
+### 2026-11-29: parlay-leg investigation: one solid leg type, four leads pre-registered (F1-F4)
+**Why:** the owner asked for anything that improves parlay odds. Seven studies (~1,500 tests,
+`docs/results/2026-11-29-parlay-*.md`): no parlay is +EV without a boost; boosts on 2-leg tickets are the
+biggest lever; college overs at 1,200 m+ venues are the only solid leg type; heavy college ML favorites are
+the cheapest legs (~-1%); soft-line, market-behavior, recent-form and meta-model angles found no betable edge.
+**What:** watch-only forward test `2026-11-29-parlay-forward-preregistration.md` (F1 altitude overs, F2 NBA
+rest edge, F3 Circa vs Pinnacle totals, F4 et-v1 luck filter), counted from D = 2026-12-01, one look after
+2027-04-11. Spread-side flips in the OddsPapi/screenshot lines go to data-engineer.

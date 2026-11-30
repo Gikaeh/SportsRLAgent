@@ -357,12 +357,15 @@ def cmd_grade(args) -> int:
     if not ids:
         print("No open bets to grade.")
         return 0
+    pairs = ledger.bet_home_pairs(rows)
     st = Store(read_only=True, lock_wait=args.lock_wait)
     try:
         finals = load_finals(st.con, ids)
+        at = st.home_teams_at(pairs.values())  # ESPN's home/away when each bet was logged
     finally:
         st.close()
-    out = ledger.grade(finals, path=args.ledger, dry_run=args.dry_run)
+    homes = {k: at.get(p) for k, p in pairs.items()}
+    out = ledger.grade(finals, path=args.ledger, dry_run=args.dry_run, homes_then=homes)
     verb = "Would append" if args.dry_run else "Appended"
     for r in out:
         print(f"{verb} result for bet {r['ref']}: {r['bet']} -> {r['result']}, "

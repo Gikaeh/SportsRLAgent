@@ -121,6 +121,14 @@ def build_parser() -> argparse.ArgumentParser:
     pb.set_defaults(league="all")
     pb.add_argument("--dry-run", action="store_true", help="count matches, write nothing")
 
+    oo = sub.add_parser(
+        "odds-orient",
+        help="one-time: stamp legacy odds rows and flip those captured before ESPN swapped "
+        "a game's home/away (writer; idempotent)",
+    )
+    oo.add_argument("--dry-run", action="store_true", help="count, write nothing (read-only)")
+    oo.add_argument("--db", help="warehouse path (default: config.DB_PATH), e.g. a temp copy")
+
     pr = sub.add_parser(
         "predict", help="model v1: pre-tip predictions for upcoming games (writes predictions)"
     )
@@ -348,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
         return _pretip(args)
     if args.command == "prices-backfill":  # reads, parses unlocked, then writes briefly
         return _prices_backfill(args)
+    if args.command == "odds-orient":  # writer unless --dry-run
+        return _odds_orient(args)
     if args.command == "ensemble-bets" and args.ensemble_command == "tally":  # files only
         from pathlib import Path
 
@@ -609,6 +619,40 @@ def _pretip(args: argparse.Namespace) -> int:
     for err in stats.errors[:10]:
         print(f"  error: {err}", file=sys.stderr)
     return 1 if stats.errors else 0
+
+
+def _odds_orient(args: argparse.Namespace) -> int:
+    """`Store.orient_legacy_odds`: offline, no network. A writer open migrates the schema first
+    (adds `odds_snapshots.home_team_id`). --dry-run opens read-only and needs a migrated
+    warehouse (else it reports every row as legacy without the column check)."""
+    path = args.db or config.DB_PATH
+    started = datetime.now(UTC)
+    db = Store(path, read_only=args.dry_run, lock_wait=120.0)
+    try:
+        if not db.has_column("odds_snapshots", "home_team_id"):
+            print("odds-orient: warehouse not migrated yet (run without --dry-run)")
+            return 1
+        rep = db.orient_legacy_odds(dry_run=args.dry_run)
+        if not args.dry_run:
+            db.log_run(
+                {
+                    "started_at": started,
+                    "finished_at": datetime.now(UTC),
+                    "command": "odds-orient",
+                    "network_requests": 0,
+                    "games_upserted": 0,
+                    "boxscores_upserted": 0,
+                    "errors": 0,
+                    "notes": " ".join(f"{k}={v}" for k, v in rep.items()),
+                }
+            )
+    finally:
+        db.close()
+    verb = "would stamp" if args.dry_run else "stamped"
+    print(f"odds-orient: {verb} {rep['rows']} legacy rows; {rep['flipped']} rows on "
+          f"{rep['games']} games were captured before a home/away swap and "
+          f"{'would be ' if args.dry_run else ''}flipped")  # fmt: skip
+    return 0
 
 
 def _prices_backfill(args: argparse.Namespace) -> int:

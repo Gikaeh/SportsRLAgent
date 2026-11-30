@@ -1,0 +1,64 @@
+{
+ "date": "2026-11-21",
+ "read_at": "2026-11-20T19:03:48-08:00",
+ "files": [
+  "190151-1.png",
+  "190151-10.png",
+  "190151-11.png",
+  "190151-2.png",
+  "190151-3.png",
+  "190151-4.png",
+  "190151-5.png",
+  "190151-6.png",
+  "190151-7.png",
+  "190151-8.png",
+  "190151-9.png"
+ ],
+ "early": true,
+ "lines": [
+  {
+   "game_id": "401917539",
+   "league": "ncaab",
+   "away": "CAL BAPTIST",
+   "home": "LOYOLA MARYMOUNT",
+   "market": "spread",
+   "side": "home",
+   "line": -13.5,
+   "price": -110,
+   "rotation": null
+  },
+  {
+   "game_id": "401917539",
+   "league": "ncaab",
+   "away": "CAL BAPTIST",
+   "home": "LOYOLA MARYMOUNT",
+   "market": "spread",
+   "side": "away",
+   "line": 13.5,
+   "price": -110,
+   "rotation": null
+  },
+  {
+   "game_id": "401917539",
+   "league": "ncaab",
+   "away": "CAL BAPTIST",
+   "home": "LOYOLA MARYMOUNT",
+   "market": "total",
+   "side": "over",
+   "line": 137.5,
+   "price": -110,
+   "rotation": null
+  },
+  {
+   "game_id": "401917539",
+   "league": "ncaab",
+   "away": "CAL BAPTIST",
+   "home": "LOYOLA MARYMOUNT",
+   "market": "total",
+   "side": "under",
+   "line": 137.5,
+   "price": -110,
+   "rotation": null
+  }
+ ]
+}

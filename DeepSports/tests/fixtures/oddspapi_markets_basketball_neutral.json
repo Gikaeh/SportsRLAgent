@@ -1,0 +1,202 @@
+[
+ {
+  "marketId": 111,
+  "marketLength": 2,
+  "marketName": "Winner (incl. overtime)",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 0.0,
+  "period": "result",
+  "marketType": "moneyline",
+  "outcomes": [
+   {
+    "outcomeId": 111,
+    "outcomeName": "1"
+   },
+   {
+    "outcomeId": 112,
+    "outcomeName": "2"
+   }
+  ]
+ },
+ {
+  "marketId": 11344,
+  "marketLength": 2,
+  "marketName": "First Half Winner",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 0.0,
+  "period": "p1+p2",
+  "marketType": "moneyline",
+  "outcomes": [
+   {
+    "outcomeId": 11345,
+    "outcomeName": "2"
+   },
+   {
+    "outcomeId": 11344,
+    "outcomeName": "1"
+   }
+  ]
+ },
+ {
+  "marketId": 11428,
+  "marketLength": 2,
+  "marketName": "Handicap (incl. overtime)",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": -7.0,
+  "period": "result",
+  "marketType": "spreads",
+  "outcomes": [
+   {
+    "outcomeId": 11429,
+    "outcomeName": "2"
+   },
+   {
+    "outcomeId": 11428,
+    "outcomeName": "1"
+   }
+  ]
+ },
+ {
+  "marketId": 11510,
+  "marketLength": 2,
+  "marketName": "Handicap (incl. overtime)",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 13.5,
+  "period": "result",
+  "marketType": "spreads",
+  "outcomes": [
+   {
+    "outcomeId": 11510,
+    "outcomeName": "1"
+   },
+   {
+    "outcomeId": 11511,
+    "outcomeName": "2"
+   }
+  ]
+ },
+ {
+  "marketId": 111024,
+  "marketLength": 2,
+  "marketName": "Over Under First Half",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 73.5,
+  "period": "p1+p2",
+  "marketType": "totals",
+  "outcomes": [
+   {
+    "outcomeId": 111025,
+    "outcomeName": "Under"
+   },
+   {
+    "outcomeId": 111024,
+    "outcomeName": "Over"
+   }
+  ]
+ },
+ {
+  "marketId": 112988,
+  "marketLength": 2,
+  "marketName": "Over Under (incl. overtime)",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 155.0,
+  "period": "result",
+  "marketType": "totals",
+  "outcomes": [
+   {
+    "outcomeId": 112988,
+    "outcomeName": "Over"
+   },
+   {
+    "outcomeId": 112989,
+    "outcomeName": "Under"
+   }
+  ]
+ },
+ {
+  "marketId": 113018,
+  "marketLength": 2,
+  "marketName": "Over Under (incl. overtime)",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 170.0,
+  "period": "result",
+  "marketType": "totals",
+  "outcomes": [
+   {
+    "outcomeId": 113019,
+    "outcomeName": "Under"
+   },
+   {
+    "outcomeId": 113018,
+    "outcomeName": "Over"
+   }
+  ]
+ },
+ {
+  "marketId": 118386,
+  "marketLength": 2,
+  "marketName": "Handicap First Half",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": -3.5,
+  "period": "p1+p2",
+  "marketType": "spreads",
+  "outcomes": [
+   {
+    "outcomeId": 118387,
+    "outcomeName": "2"
+   },
+   {
+    "outcomeId": 118386,
+    "outcomeName": "1"
+   }
+  ]
+ },
+ {
+  "marketId": 118432,
+  "marketLength": 2,
+  "marketName": "Handicap First Half",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 8.0,
+  "period": "p1+p2",
+  "marketType": "spreads",
+  "outcomes": [
+   {
+    "outcomeId": 118433,
+    "outcomeName": "2"
+   },
+   {
+    "outcomeId": 118432,
+    "outcomeName": "1"
+   }
+  ]
+ },
+ {
+  "marketId": 1111572,
+  "marketLength": 2,
+  "marketName": "Over Under First Half",
+  "playerProp": false,
+  "sportId": 11,
+  "handicap": 81.0,
+  "period": "p1+p2",
+  "marketType": "totals",
+  "outcomes": [
+   {
+    "outcomeId": 1111573,
+    "outcomeName": "Under"
+   },
+   {
+    "outcomeId": 1111572,
+    "outcomeName": "Over"
+   }
+  ]
+ }
+]

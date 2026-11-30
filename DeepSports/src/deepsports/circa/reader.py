@@ -21,7 +21,7 @@ from pathlib import Path
 from deepsports import config
 from deepsports.circa import storage
 from deepsports.circa.lines import FIELDS, parse_output
-from deepsports.circa.match import load_candidates, match_lines
+from deepsports.circa.match import check_spreads, load_candidates, match_lines
 
 log = logging.getLogger(__name__)
 
@@ -275,7 +275,10 @@ def read_day(
             problems,
         )
     try:
-        lines = match_lines(lines, candidates(day))
+        cands = candidates(day)
+        lines = match_lines(lines, cands)
+        lines, bad = check_spreads(lines, {str(g["game_id"]): g for g in cands})
+        problems.extend(bad)
     except Exception as e:  # warehouse busy/unavailable: keep the lines, unmatched
         problems.append(f"no game matching: {type(e).__name__}: {e}")
     data = {

@@ -8,7 +8,9 @@ Shapes we rely on (saved in tests/fixtures/oddspapi_*):
   {price, priceAmerican, active, mainLine, changedAt}.
 - /v4/markets?sportId=11: marketId -> marketType (spreads | totals | moneyline | ...), period
   ("result" = full game incl. overtime), handicap, outcomes [{outcomeId, outcomeName}].
-  A spread market's handicap is participant 1's line; outcome "1" is participant 1.
+  Outcome "1" is participant 1. A spread market's handicap is participant 1's line, except when
+  the book tags outcome "1" as its Away side ("...:Spread:Away", Circa at neutral sites): then
+  it is participant 2's (`_handicap_is_p2s`).
 Which participant is home isn't in the payload: `grab` decides that by matching to ESPN games.
 """
 
@@ -111,6 +113,22 @@ def _american(p: Mapping[str, Any]) -> int | None:
     return n if 100 <= abs(n) <= 100_000 else None
 
 
+def _handicap_is_p2s(mk: Mapping[str, Any], m: Mapping[str, Any]) -> bool:
+    """True when a spread market's handicap is participant 2's line, not participant 1's.
+    OddsPapi copies the book's handicap, which is the line of the team the book calls Home
+    (`bookmakerOutcomeId` "...:Spread:Home"). That is participant 1 except when OddsPapi's
+    participant order is the book's away/home reversed (seen on Circa at neutral sites, e.g.
+    2026-11-26 Alabama (p1, Circa "Away", ML -1053) vs Kansas State, handicap +13.5 = K-State's).
+    Books without Home/Away tags (Caesars sends ids) keep the documented participant-1 reading."""
+    for oid, oc in (mk.get("outcomes") or {}).items():
+        p = ((oc or {}).get("players") or {}).get("0") or {}
+        tag = str(p.get("bookmakerOutcomeId") or "").rsplit(":", 1)[-1]
+        name = m["outcomes"].get(int(oid))
+        if tag in ("Home", "Away") and name in ("1", "2"):
+            return (name == "1") == (tag == "Away")
+    return False
+
+
 def parse_fixtures(
     fixtures: Sequence[Mapping[str, Any]], slug: str, index: Mapping[int, Mapping]
 ) -> list[dict[str, Any]]:
@@ -129,6 +147,7 @@ def parse_fixtures(
             m = index.get(int(mid))
             if m is None or mk.get("marketActive") is False:
                 continue
+            p1_sign = -1.0 if m["type"] == "spread" and _handicap_is_p2s(mk, m) else 1.0
             for oid, oc in (mk.get("outcomes") or {}).items():
                 p = ((oc or {}).get("players") or {}).get("0") or {}
                 name = m["outcomes"].get(int(oid))
@@ -141,7 +160,8 @@ def parse_fixtures(
                 h = m["handicap"]
                 line = None
                 if m["type"] == "spread":
-                    line = float(h) if who == "1" else -float(h)
+                    p1_line = p1_sign * float(h) + 0.0  # + 0.0: no -0.0 for a pick'em
+                    line = p1_line if who == "1" else -p1_line + 0.0
                 elif m["type"] == "total":
                     line = float(h)
                 row = {

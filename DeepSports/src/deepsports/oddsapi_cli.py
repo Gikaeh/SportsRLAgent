@@ -1,5 +1,5 @@
-"""`deepsports odds-api-history plan|probe|pull|status|live`: The Odds API historical snapshots
-and the scheduled live capture.
+"""`deepsports odds-api-history plan|probe|pull|event-pull|status|live`: The Odds API historical
+snapshots and the scheduled live capture.
 
 Files only, never DuckDB: gzipped responses under
 RAW_DIR/oddsapi/historical/<sport>/<markets>/<regions>/<UTC stamp>.json.gz plus a credit ledger
@@ -7,6 +7,12 @@ RAW_DIR/oddsapi/historical/<sport>/<markets>/<regions>/<UTC stamp>.json.gz plus 
 a season isn't cached). `pull` is resumable (cached timestamps are skipped), stops before the
 account's remaining credits fall below --reserve, and fetches the first --times entry for every
 game day before the next one, so a short run still completes the night-before snapshots.
+
+`event-pull --manifest <csv>` fetches historical per-event odds (period markets such as
+totals_h1 exist only on that endpoint) for the manifest rows (event_id, request_ts ISO UTC,
+optional game_id) in file order. Files under RAW_DIR/oddsapi/historical/events/<sport>/<markets>/
+<scope>/<event_id>/<UTC stamp>.json.gz with their own ledger (historical/events/ledger.jsonl).
+It stops at --max-credits (worst case per call: 10 x markets x regions) or --reserve.
 
 `live` (launchd com.deepsports.oddsapi-live, tools/oddsapi-live.sh) saves one envelope per league
 per 30-minute slot to RAW_DIR/oddsapi/live/<sport>/<UTC slot>.json.gz with its own ledger
@@ -17,6 +23,7 @@ key, or when the data dir is unavailable."""
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 import sys
 from datetime import UTC, date, datetime
@@ -80,6 +87,17 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--max-credits", type=int, default=None, help="cap for this run")
     pu.add_argument("--limit", type=int, default=None, help="at most this many requests")
     pu.add_argument("--dry-run", action="store_true", help="show what would be fetched")
+
+    ev = sub.add_parser("event-pull", help="historical per-event odds for a manifest of events")
+    ev.add_argument("--manifest", required=True, help="CSV: event_id, request_ts[, game_id]")
+    ev.add_argument("--league", choices=sorted(oah.SPORTS), default="ncaab")
+    ev.add_argument("--markets", type=_csv, default=["totals_h1"])
+    ev.add_argument("--regions", type=_csv, default=["us"])
+    ev.add_argument("--bookmakers", type=_csv, default=list(oah.LIVE_BOOKMAKERS))
+    ev.add_argument("--max-credits", type=int, required=True, help="cap for this run")
+    ev.add_argument("--reserve", type=int, default=LIVE_RESERVE, help="never go below this")
+    ev.add_argument("--limit", type=int, default=None, help="at most this many requests")
+    ev.add_argument("--dry-run", action="store_true")
 
     sub.add_parser("status", help="cached snapshots per sport/markets/regions + credits used")
 
@@ -326,6 +344,114 @@ def _cmd_probe(args: argparse.Namespace) -> int:
     return _run(args, picks, reserve=args.reserve, max_credits=args.max_credits, on_snapshot=show)
 
 
+def read_manifest(path: str) -> list[dict[str, Any]]:
+    """Rows of an event-pull manifest: event_id, ts (aware UTC), game_id (or None)."""
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    return [
+        {
+            "event_id": r["event_id"],
+            "ts": datetime.fromisoformat(r["request_ts"].replace("Z", "+00:00")),
+            "game_id": r.get("game_id") or None,
+        }
+        for r in rows
+    ]
+
+
+def _event_entry(sport: str, r: dict[str, Any], **extra: Any) -> dict[str, Any]:
+    return {
+        "fetched_at": oah.iso(datetime.now(UTC)),
+        "sport": sport,
+        "event_id": r["event_id"],
+        "game_id": r["game_id"],
+        "requested": oah.iso(r["ts"]),
+        **extra,
+    }
+
+
+def _cmd_event_pull(args: argparse.Namespace) -> int:
+    sport = oah.SPORTS[args.league]
+    per = _cost(args, 1)  # worst case: every requested market returned
+    rows = read_manifest(args.manifest)
+
+    def path(r: dict[str, Any]):
+        return oah.event_cache_path(
+            sport, r["event_id"], args.markets, args.regions, r["ts"], bookmakers=args.bookmakers
+        )
+
+    todo = [r for r in rows if not path(r).exists()]
+    print(f"{len(rows)} events in manifest, {len(rows) - len(todo)} cached, {len(todo)} to fetch")
+    if args.dry_run:
+        print(f"dry run: up to {per * len(todo):,d} credits")
+        return 0
+    if not todo:
+        return 0
+    key = oah.read_key()
+    client = PoliteClient()
+    credits = oah.check_quota(client, key)
+    print(f"start: {_report(credits)}")
+    remaining = credits.remaining
+    spent = fetched = 0
+    status = 0
+    for r in todo:
+        if remaining is not None and remaining - per < args.reserve:
+            print(f"stop: {remaining} remaining, next call up to {per}, reserve {args.reserve}")
+            break
+        if spent + per > args.max_credits:
+            print(f"stop: run cap of {args.max_credits} credits reached ({spent} spent)")
+            break
+        if args.limit is not None and fetched >= args.limit:
+            print(f"stop: request limit {args.limit} reached")
+            break
+        try:
+            data, credits = oah.fetch_historical_event(
+                client,
+                key,
+                sport,
+                r["event_id"],
+                r["ts"],
+                args.markets,
+                args.regions,
+                args.bookmakers,
+            )
+        except oah.OddsApiError as e:
+            if e.status == 404:  # no such event at that time; recorded, run goes on
+                oah.append_ledger(_event_entry(sport, r, error=404), subdir=oah.EVENT_SUBDIR)
+                print(f"{r['event_id']}: 404, skipped")
+                continue
+            print(f"error: {r['event_id']} {oah.iso(r['ts'])}: {e}", file=sys.stderr)
+            status = 1
+            break
+        oah.write_cached(path(r), data)
+        ev = data.get("data") or {}
+        books = sorted(
+            b["key"]
+            for b in ev.get("bookmakers") or []
+            if any(m.get("key") in args.markets for m in b.get("markets") or [])
+        )
+        oah.append_ledger(
+            _event_entry(
+                sport,
+                r,
+                markets=",".join(args.markets),
+                scope=oah.scope_label(args.regions, args.bookmakers),
+                snapshot=data.get("timestamp"),
+                books=books,
+                last=credits.last,
+                used=credits.used,
+                remaining=credits.remaining,
+            ),
+            subdir=oah.EVENT_SUBDIR,
+        )
+        fetched += 1
+        spent += credits.last if credits.last is not None else per
+        if credits.remaining is not None:
+            remaining = credits.remaining
+        print(f"{r['event_id']} {oah.iso(r['ts'])} books={len(books)} {_report(credits)}")
+    print(f"done: {fetched} fetched, {spent} credits spent, remaining {remaining}")
+    return status
+
+
 def _live_scope(args: argparse.Namespace) -> tuple[list[str], list[str] | None]:
     """(regions, bookmakers): --regions alone means regions; otherwise the capture books."""
     if args.regions and not args.bookmakers:
@@ -451,6 +577,8 @@ def main(argv: list[str]) -> int:
             return _cmd_pull(args)
         if args.cmd == "live":
             return _cmd_live(args)
+        if args.cmd == "event-pull":
+            return _cmd_event_pull(args)
         return _cmd_status()
     except oah.OddsApiError as e:
         print(f"error: {e}", file=sys.stderr)

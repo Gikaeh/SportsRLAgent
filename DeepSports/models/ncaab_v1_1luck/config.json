@@ -1,0 +1,18 @@
+{
+ "model_version": "ncaab-v1.1luck",
+ "league": "ncaab",
+ "status": "watch-only shadow, hidden (config.HIDDEN_MODEL_VERSIONS); never displayed or used for picks",
+ "base_version": "ncaab-v1",
+ "base_config": "models/ncaab_v1/config.json",
+ "base_config_sha256": "4f98d431d74ffb544826df5ca0435e2cfc20b203070264e17f7fb09d38bda124",
+ "changed_targets": ["total"],
+ "total_extra_features": ["luck_tot"],
+ "feature_module": "deepsports.analysis.luck_features",
+ "variant": "luck",
+ "shadow_rule": "et-v1-luck",
+ "backtest": "docs/results/2026-11-30-ncaab-luck-shadow-backtest.md",
+ "preregistration": "docs/results/2026-11-30-ncaab-luck-shadow-preregistration.md",
+ "decision": "docs/DECISIONS.md 2026-11-30 (owner-approved 2026-11-29)",
+ "verdict": "games through 2027-03-08, no early stop",
+ "frozen_at": "2026-11-30T00:00:00-08:00"
+}

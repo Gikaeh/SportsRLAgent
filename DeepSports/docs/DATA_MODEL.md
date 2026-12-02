@@ -199,6 +199,10 @@ calendar); since 2026-11-06 09:00 UTC it comes from the prior model (before: col
 and km climbed/dropped in the total model (frozen `models/ncaab_v1_1alt/config.json`), same gate,
 hidden (`HIDDEN_MODEL_VERSIONS`); its `features_json` adds `venue_elev_km`, `alt_gain_sum`,
 `alt_drop_sum`. Its only reader is the `et-v1-alt` shadow log (files, docs/PIPELINE.md).
+`ncaab-v1.1luck` (from the first sync after merge, 2026-11-30 on) is a watch-only shooting-luck shadow:
+`ncaab-v1` with `luck_tot` (both teams' last-5-game 3P/FT luck, `analysis/luck_features.py`) in the total
+model (frozen `models/ncaab_v1_1luck/config.json`), same gate, hidden; its `features_json` adds `luck_tot`.
+Its only reader is the `et-v1-luck` shadow log and `early-totals grade --luck`.
 Written daily by `deepsports predict` (docs/PIPELINE.md). **No history:** each run overwrites the
 row for a (game, model, version) with a fresh `created_at`, and only games that haven't tipped off
 are ever written, so the stored row is the latest pre-tip prediction. A new model version gets its

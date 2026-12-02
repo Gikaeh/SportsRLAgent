@@ -86,6 +86,12 @@ fi
 if ! uv run deepsports predict --league ncaab --model-version ncaab-v1.1alt; then
   echo "$(ts) predict --league ncaab ncaab-v1.1alt (altitude shadow) reported errors (continuing)"
 fi
+# Watch-only shooting-luck shadow ncaab-v1.1luck (ncaab-v1 + both teams' last-5-game shooting luck
+# in the total model; DECISIONS 2026-11-30): hidden like ncaab-v1.1alt, read only by the 21:00
+# et-v1-luck shadow log. Non-fatal; never touches ncaab-v1 or the altitude shadow.
+if ! uv run deepsports predict --league ncaab --model-version ncaab-v1.1luck; then
+  echo "$(ts) predict --league ncaab ncaab-v1.1luck (luck shadow) reported errors (continuing)"
+fi
 
 # Forward paper-trade log (watch-only, no money): the frozen rules in analysis/paper.py log
 # today's qualifying bets from the predictions above and the latest pregame lines. Insert-only.

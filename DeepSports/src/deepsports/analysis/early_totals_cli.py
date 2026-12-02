@@ -14,6 +14,9 @@ Files under `<REPORTS_DIR>/early-totals/` (append-only, no stakes):
 - `alt/`: the same three files for the `et-v1-alt` shadow (`analysis/early_totals_alt.py`), logged
   by the same `log` run after et-v1 (`--no-alt` skips it) and graded with `grade --alt`. A shadow
   failure prints to stderr and never changes et-v1's files, output or exit code.
+- `luck/`: the same for the `et-v1-luck` shooting-luck shadow (`analysis/early_totals_luck.py`),
+  logged after et-v1-alt (`--no-luck` skips it), graded with `grade --luck`. Its summary line goes
+  to stderr, so et-v1's and et-v1-alt's stdout are unchanged.
 
 The warehouse is opened read-only with a short lock wait; if a writer holds it the command prints
 one line and exits 3 without logging a bet.
@@ -37,12 +40,14 @@ from deepsports import config
 from deepsports.analysis import early_totals as et
 from deepsports.analysis import early_totals_alt as eta
 from deepsports.analysis import early_totals_context as etc
+from deepsports.analysis import early_totals_luck as etl
 from deepsports.store import PREDICTION_RESULTS_SQL
 
 OUT_DIR = config.REPORTS_DIR / "early-totals"
 MB_EXPORT = config.ROOT / ".sync" / "manualbets-export.json"
 BUSY_EXIT = 3
 ALT_SUBDIR = "alt"
+LUCK_SUBDIR = "luck"
 CONTEXT_FILE = "context.jsonl"
 
 
@@ -148,10 +153,17 @@ def load_alt_predictions(
     con: duckdb.DuckDBPyConnection, game_ids: Sequence[str], now: datetime
 ) -> dict[str, dict[str, Any]]:
     """Latest ncaab-v1.1alt row per game made at or before `now`."""
+    return load_shadow_predictions(con, game_ids, now, eta.ALT_DS_VERSION)
+
+
+def load_shadow_predictions(
+    con: duckdb.DuckDBPyConnection, game_ids: Sequence[str], now: datetime, version: str
+) -> dict[str, dict[str, Any]]:
+    """Latest `version` row per game made at or before `now`."""
     if not game_ids:
         return {}
     sql = ALT_PREDS_SQL.format(ids=", ".join("?" for _ in game_ids))
-    rows = con.execute(sql, [eta.ALT_DS_VERSION, now, *game_ids]).fetchall()
+    rows = con.execute(sql, [version, now, *game_ids]).fetchall()
     cols = ("game_id", "model_version", "pred_total", "created_at")
     return {r[0]: dict(zip(cols, r, strict=True)) for r in rows}
 
@@ -192,8 +204,11 @@ def cmd_log(args: argparse.Namespace) -> int:
         print(f"early-totals {game_date}: warehouse busy (a writer holds the lock); nothing logged")
         if not args.no_alt:
             _shadow(_alt_busy, out_dir, run)
+        if not args.no_luck:
+            _shadow(_luck_busy, out_dir, run, LUCK_SUBDIR, etl.LUCK_RULE_VERSION)
         return BUSY_EXIT
     alt_preds: dict | Exception = {}
+    luck_preds: dict | Exception = {}
     try:
         games = load_games(db.con, game_date)
         preds = load_predictions(db.con, et.LEAGUE, [g["game_id"] for g in games], now)
@@ -202,6 +217,13 @@ def cmd_log(args: argparse.Namespace) -> int:
                 alt_preds = load_alt_predictions(db.con, [g["game_id"] for g in games], now)
             except Exception as e:  # the shadow never breaks et-v1
                 alt_preds = e
+        if not args.no_luck:
+            try:
+                luck_preds = load_shadow_predictions(
+                    db.con, [g["game_id"] for g in games], now, etl.LUCK_DS_VERSION
+                )
+            except Exception as e:
+                luck_preds = e
     finally:
         db.close()
     bets, counts = et.find_bets(games, preds, export, early, now, game_date.isoformat())
@@ -229,17 +251,22 @@ def cmd_log(args: argparse.Namespace) -> int:
     if not args.no_alt:
         inputs = (games, preds, alt_preds, export, early, now, game_date, bets, run)
         _shadow(_alt_log, out_dir, inputs)
+    if not args.no_luck:
+        inputs = (games, preds, luck_preds, export, early, now, game_date, bets, run)
+        _shadow(_luck_log, out_dir, inputs, LUCK_SUBDIR, etl.LUCK_RULE_VERSION)
     return 0
 
 
 # ---------- et-v1-alt shadow (runs after et-v1; its failures stay out of et-v1's path) ----------
 
 
-def _shadow(fn, out_dir: Path, payload) -> None:
+def _shadow(
+    fn, out_dir: Path, payload, sub: str = ALT_SUBDIR, name: str = eta.ALT_RULE_VERSION
+) -> None:
     try:
-        fn(out_dir / ALT_SUBDIR, payload)
+        fn(out_dir / sub, payload)
     except Exception as e:
-        print(f"early-totals {eta.ALT_RULE_VERSION}: shadow failed ({e!r}); et-v1 unaffected",
+        print(f"early-totals {name}: shadow failed ({e!r}); et-v1 unaffected",
               file=sys.stderr)  # fmt: skip
 
 
@@ -282,6 +309,46 @@ def _alt_log(alt_dir: Path, payload) -> None:
               f" (DS +{b['ds_edge']:.1f}, MB +{b['mb_edge']:.1f})")  # fmt: skip
 
 
+# ---------- et-v1-luck shadow (after et-v1-alt; summary to stderr; failures stay out) ----------
+
+
+def _luck_run(run: dict) -> dict:
+    return {"rule_version": etl.LUCK_RULE_VERSION, "ran_at": run["ran_at"],
+            "game_date": run["game_date"]}  # fmt: skip
+
+
+def _luck_busy(luck_dir: Path, run: dict) -> None:
+    luck_dir.mkdir(parents=True, exist_ok=True)
+    append_jsonl(_paths(luck_dir)["runs"], [_luck_run(run) | {"status": "busy"}])
+
+
+def _luck_log(luck_dir: Path, payload) -> None:
+    games, preds, luck_preds, export, early, now, game_date, v1_bets, v1_run = payload
+    luck_dir.mkdir(parents=True, exist_ok=True)
+    p = _paths(luck_dir)
+    run = _luck_run(v1_run)
+    if isinstance(luck_preds, Exception):
+        append_jsonl(p["runs"], [run | {"status": f"error: {luck_preds!r}"}])
+        raise luck_preds
+    bets, counts = etl.find_luck_bets(
+        games, preds, luck_preds, export, early, now, game_date.isoformat()
+    )
+    with p["lock"].open("a") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        new = et.new_rows(read_jsonl(p["bets"]), bets)
+        append_jsonl(p["bets"], new)
+        append_jsonl(p["runs"], [run | {"status": v1_run.get("status"), **counts,
+                                        "new": len(new)}])  # fmt: skip
+    diff = eta.differences(v1_bets, bets)
+    what = ", ".join(f"{d['game_id']} {d['kind'].replace('alt', 'luck')}" for d in diff) or "none"
+    print(
+        f"early-totals {etl.LUCK_RULE_VERSION} {game_date}: {len(bets)} qualify, {len(new)} new"
+        f" (luck DS on {counts['ds_luck']} games, v1 fallback {counts['ds_fallback_v1']});"
+        f" differs from et-v1 on: {what}",
+        file=sys.stderr,
+    )
+
+
 def cmd_grade(args: argparse.Namespace) -> int:
     from deepsports.analysis.ensemble_bets import load_finals
     from deepsports.analysis.model_picks import load_closes
@@ -289,6 +356,8 @@ def cmd_grade(args: argparse.Namespace) -> int:
 
     if args.alt:
         return cmd_grade_alt(args)
+    if args.luck:
+        return cmd_grade_luck(args)
     p = _paths(Path(args.out_dir))
     bets = [b for b in read_jsonl(p["bets"]) if b.get("rule_version") == et.RULE_VERSION]
     ids = sorted({str(b["game_id"]) for b in bets})
@@ -391,6 +460,71 @@ def cmd_grade_alt(args: argparse.Namespace) -> int:
         tmp.write_text(json.dumps({"summary": summary}, indent=1, default=str))
         os.replace(tmp, pa["grade"])
     print(json.dumps(summary, indent=1, default=str) if args.json else eta.render(summary))
+    return 0
+
+
+LUCK_MODELS_SQL = f"""
+SELECT r.game_id, r.start_time_utc, r.model_version, r.pred_total, r.actual_total
+FROM ({PREDICTION_RESULTS_SQL}) r
+JOIN games g ON g.game_id = r.game_id
+WHERE r.league = 'ncaab' AND r.model = 'v1' AND r.model_version IN (?, ?)
+  AND g.season_year = ? AND r.pred_total IS NOT NULL
+"""
+
+
+def load_luck_model_rows(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    """Graded 2026-27 college games with both a pre-tip ncaab-v1 and ncaab-v1.1luck total:
+    {game_id, day (local), actual, v1, luck_pred, luck (game luck or None)}."""
+    from deepsports.analysis.luck_features import load_luck_features
+
+    luck = load_luck_features(con, "ncaab")
+    by_game: dict[str, dict[str, Any]] = {}
+    params = [etl.BASE_DS_VERSION, etl.LUCK_DS_VERSION, etl.SEASON_YEAR]
+    for gid, start, version, pred, actual in con.execute(LUCK_MODELS_SQL, params).fetchall():
+        day = start.astimezone(config.LOCAL_TZ).date().isoformat()
+        g = by_game.setdefault(
+            gid,
+            {"game_id": gid, "actual": actual, "day": day,
+             "luck": (luck.get(str(gid)) or {}).get("luck_tot")},
+        )  # fmt: skip
+        g["v1" if version == etl.BASE_DS_VERSION else "luck_pred"] = float(pred)
+    return [g for g in by_game.values() if "v1" in g and "luck_pred" in g]
+
+
+def cmd_grade_luck(args: argparse.Namespace) -> int:
+    """The et-v1-luck shadow vs et-v1 on paired nights, plus ncaab-v1.1luck vs ncaab-v1 totals.
+    Reads both logs; writes only `luck/grade.json`."""
+    from deepsports.analysis.ensemble_bets import load_finals
+    from deepsports.analysis.model_picks import load_closes
+
+    p, pl = _paths(Path(args.out_dir)), _paths(Path(args.out_dir) / LUCK_SUBDIR)
+    v1 = [b for b in read_jsonl(p["bets"]) if b.get("rule_version") == et.RULE_VERSION]
+    lk = [b for b in read_jsonl(pl["bets"]) if b.get("rule_version") == etl.LUCK_RULE_VERSION]
+    ran = [(r["game_date"], str(r.get("status", ""))) for r in read_jsonl(pl["runs"])]
+    paired = {d for d, st in ran if st != "busy" and not st.startswith("error")}
+    ids = sorted({str(b["game_id"]) for b in v1 + lk})
+    db = _open(args.lock_wait)
+    if db is None:
+        print("early-totals grade: warehouse busy (a writer holds the lock); try again later")
+        return BUSY_EXIT
+    try:
+        finals = load_finals(db.con, ids)
+        closes = load_closes(db.con, ids)
+        try:
+            models = load_luck_model_rows(db.con)
+        except duckdb.Error:
+            models = None
+    finally:
+        db.close()
+    today = datetime.now(UTC).astimezone(config.LOCAL_TZ).date()
+    summary = etl.summarize(
+        _grade_rows(v1, finals, closes), _grade_rows(lk, finals, closes), paired, models, today
+    )
+    if pl["grade"].parent.exists():
+        tmp = pl["grade"].with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"summary": summary}, indent=1, default=str))
+        os.replace(tmp, pl["grade"])
+    print(json.dumps(summary, indent=1, default=str) if args.json else etl.render(summary))
     return 0
 
 
@@ -514,6 +648,17 @@ def cmd_context(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    if args.luck:
+        p = _paths(Path(args.out_dir) / LUCK_SUBDIR)
+        bets = [b for b in read_jsonl(p["bets"]) if b.get("rule_version") == etl.LUCK_RULE_VERSION]
+        days = sorted({b["game_date"] for b in bets})
+        span = f", game days {days[0]} to {days[-1]}" if days else ""
+        print(f"early-totals {etl.LUCK_RULE_VERSION} (shadow): {len(bets)} bets logged{span}"
+              f" (verdict after {etl.VERDICT_THROUGH.isoformat()})")  # fmt: skip
+        for r in read_jsonl(p["runs"])[-args.runs :]:
+            print(f"  {r.get('ran_at')} for {r.get('game_date')}: {r.get('status')},"
+                  f" {r.get('bets', 0)} qualify, {r.get('new', 0)} new")  # fmt: skip
+        return 0
     if args.alt:
         p = _paths(Path(args.out_dir) / ALT_SUBDIR)
         bets = [b for b in read_jsonl(p["bets"]) if b.get("rule_version") == eta.ALT_RULE_VERSION]
@@ -548,6 +693,7 @@ def build_parser() -> argparse.ArgumentParser:
     lg.add_argument("--date", type=date.fromisoformat, help="game day (default: tomorrow, local)")
     lg.add_argument("--manualbets", default=str(MB_EXPORT), help="ManualBets export JSON")
     lg.add_argument("--no-alt", action="store_true", help="skip the et-v1-alt shadow log")
+    lg.add_argument("--no-luck", action="store_true", help="skip the et-v1-luck shadow log")
     gr = sub.add_parser("grade", help="CLV + W/L/P of every logged bet vs the pre-registered test")
     gr.add_argument("--json", action="store_true")
     st = sub.add_parser("status", help="files only: bets logged and the last runs")
@@ -566,6 +712,8 @@ def build_parser() -> argparse.ArgumentParser:
     cx.add_argument("--json", action="store_true")
     for s in (gr, st, cx):
         s.add_argument("--alt", action="store_true", help="the et-v1-alt shadow (paired vs et-v1)")
+    for s in (gr, st):
+        s.add_argument("--luck", action="store_true", help="the et-v1-luck shadow (vs et-v1)")
     for s in (lg, gr, st, cx):
         s.add_argument("--out-dir", default=str(OUT_DIR))
     for s in (lg, gr, cx):

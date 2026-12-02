@@ -62,7 +62,8 @@ diagram in the same change (see CLAUDE.md).
   (tomorrow's Caesars lines into `books/williamhill/early/`), then `early-totals log`, the pre-registered `et-v1`
   forward test (`analysis/early_totals.py`; rule in docs/results/2026-11-15-early-totals-preregistration.md),
   and in the same command its altitude shadow `et-v1-alt` (`analysis/early_totals_alt.py`, the `ncaab-v1.1alt`
-  total in place of `ncaab-v1`'s; own files under `reports/early-totals/alt/`, never touching et-v1's).
+  total in place of `ncaab-v1`'s; own files under `reports/early-totals/alt/`, never touching et-v1's), then the
+  shooting-luck shadow `et-v1-luck` (`analysis/early_totals_luck.py`, `ncaab-v1.1luck` total, `luck/`, summary on stderr).
   After Circa's night-before read, `early-totals context --log` (`analysis/early_totals_context.py`, its own
   process) records each bet's market context (opener, DraftKings at the bet line's time, Caesars feed, WH +
   Circa screenshots) in `reports/early-totals/context.jsonl`; describe-only.
@@ -154,6 +155,11 @@ diagram in the same change (see CLAUDE.md).
   `models/ncaab_v1_1alt/config.json` (pins v1's config by hash), hidden like `ncaab-v1p`, predicted by the
   scheduled sync after the other college versions. Read only by the `et-v1-alt` shadow; verdict after the
   2026-27 regular season (docs/results/2026-11-22-altitude-feature.md).
+- `luck_features.py` + `ncaab-v1.1luck` (from 2026-11-30, watch-only): both teams' shooting luck over their last
+  5 games (the F4 definition of `shooting_luck.py`, computed for every game in one pass) added to `ncaab-v1`'s
+  total model as `luck_tot`; frozen `models/ncaab_v1_1luck/config.json` (pins v1's config by hash), hidden,
+  predicted by the scheduled sync after the altitude shadow. Read only by the `et-v1-luck` shadow; verdict
+  after 2027-03-08 (docs/results/2026-11-30-ncaab-luck-shadow-backtest.md, ...-preregistration.md).
 - `betting/` (ported from the DeepSeek edge study): `grading.py` grades spread/total/moneyline bets
   (refunded pushes, -110 default, ROI with a day-clustered bootstrap CI, CLV, price sensitivity,
   drawdown); `audit.py` drops bets on >3x-median open→close moves and lists the biggest-edge wins;

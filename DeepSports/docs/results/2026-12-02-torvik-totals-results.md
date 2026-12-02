@@ -156,6 +156,10 @@ close at -110. Δ C0 = the rule's ROI minus C0's ROI in that season.
 - The `<= D-2` join is a little staler than what a live KenPom subscriber sees at 21:00 PT, because KenPom
   updates overnight. The `<= D-1` sensitivity bounds that and changes nothing.
 
+- **One fix after the first scoring run:** the first `score` run crashed before printing any rule (T5 had no
+  bets, so no bootstrap p). The fix gives an empty rule p = 1 and ROI 0 (no evidence). No rule, threshold or
+  fit changed.
+
 ## Files and reproduction
 - **Code:**
   - `src/deepsports/analysis/torvik_totals.py`: the leak-free lookup, the implied total, T1-T5, the fits and

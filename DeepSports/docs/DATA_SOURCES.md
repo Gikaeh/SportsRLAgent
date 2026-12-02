@@ -279,6 +279,15 @@ adj_o, adj_d, adj_tempo, wab, their ranks, projected records, date, year). ~3 MB
   = 72,480. College totals alone: `us` 14,980, `us,eu` 29,960.
 - **Fixtures:** `tests/fixtures/oddsapi_live_ncaab_totals_us_20261119.json` (real, trimmed) and
   `oddsapi_historical_ncaab_synthetic.json` (synthetic, the documented historical shape).
+- **Per-event history (period markets), added 2026-11-30:** `deepsports odds-api-history event-pull
+  --manifest <csv> --max-credits N` (columns `event_id, request_ts[, game_id]`) calls
+  `GET /v4/historical/sports/{sport}/events/{id}/odds?markets=totals_h1&bookmakers=..&date=..`, which returns
+  `{timestamp, previous_timestamp, next_timestamp, data: event}`. Period markets (`totals_h1`, `spreads_h1`)
+  exist only here. Billed 10 x markets returned x regions (10 credits for `totals_h1` at the 10 capture books;
+  checked on 2024-25 college: WH, DK, FD, Pinnacle and others quote it). Event ids come free from the cached
+  bulk snapshots. Files: `data/raw/oddsapi/historical/events/<sport>/<markets>/<scope>/<event_id>/<stamp>.json.gz`,
+  ledger `historical/events/ledger.jsonl`. Fixture `oddsapi_historical_event_ncaab_totals_h1_20250302.json`
+  (real, 3 books). First use: the 1H check (`docs/results/2026-11-30-ncaab-1h-*.md`).
 
 ## The Odds API live capture (owner's key, until about 2026-12-23)
 `deepsports odds-api-history live`, run by launchd `com.deepsports.oddsapi-live`

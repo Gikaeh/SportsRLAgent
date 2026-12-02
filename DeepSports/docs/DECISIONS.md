@@ -969,3 +969,14 @@ grading read finals in the pick-time orientation (`ensemble_bets.as_made`, `stor
 corrected copy 9 model-pick spread/ML picks sat on games swapped since their run; strong 192-152-5 → 189-155-5,
 top unchanged. Not changed: `predictions` (home-view outputs made before a swap) and core-API `opening` rows
 whose spread and moneylines name different favorites at neutral sites (81 college openers).
+
+### 2026-11-30: college 1H totals vs the spread: stop (partly priced, not bettable at WH)
+**Why:** lead 3 of `2026-11-29-parlay-markets.md` (the 1H share of the total rises with |spread|) had no real
+1H lines. The owner approved up to 3,500 credits of his key to check it (2026-11-29). **What:** pre-registered
+(`docs/results/2026-11-30-ncaab-1h-preregistration.md`, committed before the pull), then 3,400 credits for
+`totals_h1` on 340 seeded-random 2024-25 games (170 |s| < 4, 170 |s| >= 15) at tip - 60 min. Books move the 1H
+line with the spread by +0.0037 of the full-game total (WH; actual gap 0.013), so about a quarter is priced, but
+big 1H overs + close 1H unders at WH's line and price went 51.9%, ROI -2.9% [-14.0, +8.2] (n = 270) against
+WH's -115 1H vig. Decision rule fails on Q2 → no ~10K follow-up pull. Tooling kept: `odds-api-history
+event-pull` (historical per-event odds, files only; DATA_SOURCES.md). Results:
+`docs/results/2026-11-30-ncaab-1h-results.md`.

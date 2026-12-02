@@ -131,3 +131,75 @@ slope of (margin - M_T) on (TM - M_T)); R4/R5 with the `<= D-1` join.
 
 ## Commit record
 This document is committed before any new join is run; its hash is recorded in Amendment 1.
+
+Pre-registration commit: `31d9d60` (branch `research/ratings-edge-extended`, 2026-12-02, before any new join).
+
+## Amendment 1 (2026-12-02, before outcomes)
+
+**No outcome had been loaded when this was written.** Read so far: the et-v2 `models.json` (outcome fields
+stripped there), `lines.json`, `games.parquet`/`teams.parquet`, the Torvik archive, the Odds API spread rows
+(`tools/ratings_edge_backtest.py spreads`) and, from the warehouse copy, ESPN opening/closing *lines* only
+(`features`; no scores). `outcomes.json` for this study does not exist yet.
+
+### 1. Change: the -1@15:00 book (counts only, no outcomes)
+WH quotes very few games at 15:00 in some seasons, so WH-only rules at E could not reach 100 bets a season
+(R1 counted 259 / 424 / 41, R5 103 / 445 / 34, R8 29 / 125 / 7). Games in the universe with a quote at E:
+
+| market, season | WH | else DraftKings | else FanDuel | none |
+|---|---|---|---|---|
+| totals 2022-23 | 1,448 | 344 | 105 | 3,652 |
+| totals 2023-24 | 2,685 | 787 | 500 | 1,638 |
+| totals 2024-25 | 257 | 1,062 | 1,799 | 2,524 |
+| spreads 2022-23 | 1,453 | 353 | 121 | 3,622 |
+| spreads 2023-24 | 2,692 | 779 | 517 | 1,622 |
+| spreads 2024-25 | 257 | 1,062 | 1,796 | 2,527 |
+
+**New rule for every E-line:** the E book is the first of **WH, DraftKings, FanDuel** that quotes the game at E
+(`ratings_edge.E_BOOKS`, `e_book`); line, price and CLV-at-N come from that book. This applies to R1, R5 and their
+baselines C0@E and HOME@E. **R8**'s move (E -> T) is measured within the first of those books that quotes at
+both E and T; R8 still bets and grades at WH's 21:00 line. **Q4**'s move uses the first of those books quoting at
+both ends (E and N; E and T), and the book quoting at E for the ESPN-close target. Everything else is unchanged.
+Why these books: US retail books like WH (the owner's book); DraftKings is et-v2 C4's fallback. Chosen from the
+coverage table above, with no outcome seen.
+
+### 2. Join and coverage (lines + Torvik only)
+| season | universe | + Torvik number | WH total at T | WH spread at T | >= 3 books total at E | ESPN opener |
+|---|---|---|---|---|---|---|
+| 2021-22 (fit only) | 4,328 | 4,328 | 2,503 | 2,504 | 296 | 0 |
+| 2022-23 | 5,549 | 5,427 | 3,940 | 3,953 | 1,769 | 0 |
+| 2023-24 | 5,610 | 5,501 | 4,799 | 4,802 | 3,738 | 5,607 |
+| 2024-25 | 5,642 | 5,642 | 3,881 | 3,883 | 2,703 | 5,640 |
+
+- **Spread lines:** 28,288 games with a spread at some key; 752 events unmatched (et-v2 totals: 656), 11 duplicate
+  events (first kept, as et-v2). WH's spread at 0@09:00 vs ESPN's closing spread (same orientation): mean
+  -0.02 / -0.01 / +0.02, mean absolute 0.57 / 0.43 / 0.55, |diff| > 3 in 2.1% / 0.4% / 0.3%: orientation and
+  matching are right.
+- **ESPN openers** equal the ESPN close in 13.6% (2023-24) and 22.7% (2024-25) of games: some "openers" are
+  late captures, which makes R3 even more clearly an upper bound with noise.
+
+### 3. Bet counts (no outcomes; TVc with bias 0, TM with a placeholder home court of 3.0 pts)
+| rule | 2022-23 | 2023-24 | 2024-25 |
+|---|---|---|---|
+| R1 (E book) | 349 | 615 | 658 |
+| R2 | 384 | 806 | 703 |
+| R3 | (no openers) | 900 | 1,303 |
+| R4 | 562 | 799 | 565 |
+| R5 (E book) | 166 | 592 | 518 |
+| R6 | 289 | 328 | 215 |
+| R7 | 268 | 291 | 302 |
+| R8 | 50 | 160 | 163 |
+| C0@E / C0@shop / C0@open | 307 / 339 / - | 909 / 1,081 / 1,350 | 694 / 709 / 1,384 |
+| C0@T / C0@T Nov-Dec | 669 / 355 | 1,069 / 483 | 772 / 281 |
+| HOME@E / HOME@T | 1,927 / 3,953 | 3,988 / 4,802 | 3,115 / 3,883 |
+
+R8 will likely have < 100 bets in 2022-23, so it is expected to fail the season test as written; it is kept
+(and kept in the Holm family) rather than changed after seeing counts. The real bias and home court are fitted
+walk-forward at scoring, so the final counts will differ a little.
+
+### 4. Implementation choices the text leaves open
+1. CLV for R3 uses the ESPN close vs the opener; CLV-at-N is not defined for R3 (no book).
+2. Spread CLV and Q4's close target use ESPN's latest closing spread (|spread| <= 60), negated into M form.
+3. Over/under splits for spreads are home/away; favourite = the side laying points at the bet line.
+4. "Win % at the close" is not reported in this study (CLV covers the close).
+5. Fit sets for `bias_S` and `hca_S`: universe games of seasons < S from 2021-22 on with a final score
+   (`hca` also non-neutral). R4/R5's `<= D-1` sensitivity refits `hca` on that column.

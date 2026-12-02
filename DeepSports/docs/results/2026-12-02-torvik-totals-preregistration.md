@@ -107,3 +107,46 @@ had 11-85 bets a season), likely below the practical floor.
 
 ## Commit record
 This document is committed before the Torvik join is run; its hash is recorded in Amendment 1.
+
+Pre-registration commit: `f1ea690` (branch `research/torvik-totals`, 2026-12-02, before the Torvik join).
+
+## Amendment 1 (2026-12-02, before outcomes)
+
+**No outcome had been loaded when this was written.** Only the et-v2 `models.json` (outcome fields already
+stripped there), `lines.json`, the et-v2 `games.parquet`/`teams.parquet` and the Torvik archive had been read
+(`tools/torvik_totals_backtest.py features`, which never opens `outcomes.json`). The rules above are unchanged.
+
+### 1. Join and coverage (lines and Torvik only)
+| season | universe | WH at T | + Torvik number | TV - L, mean (sd) |
+|---|---|---|---|---|
+| 2021-22 (Dec on; fit only) | 4,328 | 2,503 | 2,503 (100%) | -0.33 (2.97) |
+| 2022-23 | 5,549 | 3,940 | 3,826 (97.1%) | -0.09 (3.43) |
+| 2023-24 | 5,610 | 4,799 | 4,737 (98.7%) | -0.40 (3.14) |
+| 2024-25 | 5,642 | 3,881 | 3,881 (100%) | -0.58 (3.23) |
+
+Every game without a Torvik number is in the season's first days (114 in Nov 2022, 62 in Nov 2023): no row of
+that season by D-2 yet. No mapped team is missing otherwise.
+
+### 2. Bet counts (no outcomes; TVc approximated with bias 0, since bias needs prior finals)
+| rule | 2022-23 | 2023-24 | 2024-25 |
+|---|---|---|---|
+| C0 | 669 | 1,069 | 772 |
+| T1 | 873 | 940 | 849 |
+| T2 | 282 | 474 | 308 |
+| T3 | 204 | 352 | 229 |
+
+C0 matches et-v2 exactly, so the universe and line code are reproduced. T2 keeps only ~40% of C0: Torvik
+disagrees in direction with most of the C0 cell. T4/T5 counts depend on fits that need finals; not computed.
+
+### 3. Implementation choices the text leaves open
+1. **Team map by season:** a Torvik name maps to its ESPN id only within its `first_season..last_season` row
+   (renamed programs share an id in non-overlapping ranges). Unmapped rows still count in the daily league
+   averages (they are D1 teams on that rating day).
+2. **Fit sets** for T4/T5 (and the C5-style fit in the information test) are universe games of seasons < S from
+   2021-22 on with a WH line at T, a Torvik number and a final; their TVc uses the same bias_S as season S.
+   Seasons before 2021-22 are not used (no DS/MB numbers there). bias_S uses universe games of seasons < S
+   from 2021-22 on with a Torvik number and a final (line not needed).
+3. **Information test:** the partial coefficient's CI uses 2,000 day-clustered resamples (seed 0), not 10,000.
+   It is fitted within the test season (descriptive, not a forecast); the MAE/RMSE comparison is out of sample.
+4. **Secondary `<= D - 1` join:** bias and fits are recomputed with that column, so it is a full rerun of the
+   rules with the later Torvik row.

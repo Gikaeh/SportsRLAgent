@@ -1007,3 +1007,15 @@ after 2024-25). **What:** pre-registered test (`docs/results/2026-12-02-torvik-t
 walk-forward. None pass: Torvik alone -3.8% pooled (loses every season), Torvik as a filter or third model
 -6.9% / -8.1% (worse than C0's -4.5%), stacked fits put ~0 weight on it, and its gap to the line has r = -0.02
 with the result. Results: `docs/results/2026-12-02-torvik-totals-results.md`. The owner decides the purchase.
+
+### 2026-12-02: extended ratings-edge test: Torvik adds no edge at earlier/softer lines, on spreads, early season or via moves; still don't buy KenPom
+**Why:** the first Torvik test was narrow (totals, 21:00 WH); the owner wanted the plausible places tested before
+ruling KenPom out. **What:** pre-registered 8 rules + 2 move hypotheses (`docs/results/2026-12-02-ratings-edge-extended-preregistration.md`,
+`31d9d60`; Amendment 1 `048b08a` before outcomes: the 15:00 book is WH, else DraftKings, else FanDuel, since WH
+quotes only 257 games at 15:00 in 2024-25). 2022-23 to 2024-25, walk-forward. None pass. Torvik is -3.5% at the
+15:00 line, -2.2% at the best of 10 books, -3.9% vs ESPN openers (upper bound) and -5.9% / -6.1% on spreads.
+Nov-Dec is -3.4%, against both models -2.6% and with the move -1.8% (n 392). Torvik's 15:00 gap predicts ~5% of
+the overnight totals move in 2 of 3 seasons (fails), and no spread move. Results:
+`docs/results/2026-12-02-ratings-edge-extended-results.md`. Exploratory lead, not about KenPom: the models'
+own C0 cell is +0.3% / +1.3% at 15:00 (book / best line) vs -4.5% at 21:00, so line timing may matter more than
+ratings. That needs its own pre-registration. The owner decides the purchase.

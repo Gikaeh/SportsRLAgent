@@ -138,6 +138,7 @@ def features() -> None:
 def season_metrics(bets, boot=True):
     s = S.summarize(bets)
     if not bets:
+        s.update(p=1.0, roi_lo=math.nan, roi_hi=math.nan, roi=0.0)  # no bets: no evidence
         return s
     cw = [x["cwin"] for x in bets if x["cwin"] is not None]
     clv = [x["clv"] for x in bets if x["clv"] is not None]

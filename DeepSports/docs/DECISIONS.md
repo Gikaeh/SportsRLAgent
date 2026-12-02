@@ -969,3 +969,11 @@ grading read finals in the pick-time orientation (`ensemble_bets.as_made`, `stor
 corrected copy 9 model-pick spread/ML picks sat on games swapped since their run; strong 192-152-5 → 189-155-5,
 top unchanged. Not changed: `predictions` (home-view outputs made before a swap) and core-API `opening` rows
 whose spread and moneylines name different favorites at neutral sites (81 college openers).
+
+### 2026-12-02: Torvik T-Rank adds no edge to night-before totals; recommend not buying KenPom's API
+**Why:** the KenPom API (~$125/yr) is the only clean live tempo/efficiency source this season (cbbdata stops
+after 2024-25). **What:** pre-registered test (`docs/results/2026-12-02-torvik-totals-preregistration.md`,
+`f1ea690`; Amendment 1 `7ea6f96` before outcomes) of 5 Torvik rules at the 21:00 WH line, 2022-23 to 2024-25,
+walk-forward. None pass: Torvik alone -3.8% pooled (loses every season), Torvik as a filter or third model
+-6.9% / -8.1% (worse than C0's -4.5%), stacked fits put ~0 weight on it, and its gap to the line has r = -0.02
+with the result. Results: `docs/results/2026-12-02-torvik-totals-results.md`. The owner decides the purchase.

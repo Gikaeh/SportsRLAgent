@@ -163,12 +163,12 @@ def _utc(rows):
 
 def test_et_v1_log_is_unchanged_by_the_shadow(env, capsys):
     """Golden: et-v1's bets.jsonl, runs.jsonl and stdout lines match the pre-shadow output, and
-    the files are byte-identical with and without the shadow (`--no-alt`)."""
+    the files are byte-identical with and without the shadows (`--no-alt --no-luck`)."""
     tmp, _, mbf = env
     assert cli.main(log_argv(tmp / "with", mbf)) == 0
     out = capsys.readouterr().out
     assert out.startswith(GOLDEN_STDOUT)
-    assert cli.main(log_argv(tmp / "without", mbf, "--no-alt")) == 0
+    assert cli.main(log_argv(tmp / "without", mbf, "--no-alt", "--no-luck")) == 0
     assert capsys.readouterr().out == GOLDEN_STDOUT
     for name in ("bets.jsonl", "runs.jsonl"):
         assert (tmp / "with" / name).read_bytes() == (tmp / "without" / name).read_bytes()

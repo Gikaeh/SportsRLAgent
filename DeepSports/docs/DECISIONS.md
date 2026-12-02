@@ -999,3 +999,11 @@ fallbacks as et-v1-alt. Choices: (1) its summary line goes to **stderr**, so et-
 pins bulk == per-game; (3) `luck_tot` only, unshrunk, as backtested. Pre-registration (written and committed before
 any live row): `docs/results/2026-11-30-ncaab-luck-shadow-preregistration.md`: paired MAE <= 0 and differing-bet
 units >= 0, games through 2027-03-08, no early stop. `ncaab-v1`, et-v1, et-v1-alt and their files are unchanged.
+
+### 2026-12-02: Torvik T-Rank adds no edge to night-before totals; recommend not buying KenPom's API
+**Why:** the KenPom API (~$125/yr) is the only clean live tempo/efficiency source this season (cbbdata stops
+after 2024-25). **What:** pre-registered test (`docs/results/2026-12-02-torvik-totals-preregistration.md`,
+`f1ea690`; Amendment 1 `7ea6f96` before outcomes) of 5 Torvik rules at the 21:00 WH line, 2022-23 to 2024-25,
+walk-forward. None pass: Torvik alone -3.8% pooled (loses every season), Torvik as a filter or third model
+-6.9% / -8.1% (worse than C0's -4.5%), stacked fits put ~0 weight on it, and its gap to the line has r = -0.02
+with the result. Results: `docs/results/2026-12-02-torvik-totals-results.md`. The owner decides the purchase.

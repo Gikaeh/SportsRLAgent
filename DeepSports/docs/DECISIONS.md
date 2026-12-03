@@ -1007,3 +1007,36 @@ after 2024-25). **What:** pre-registered test (`docs/results/2026-12-02-torvik-t
 walk-forward. None pass: Torvik alone -3.8% pooled (loses every season), Torvik as a filter or third model
 -6.9% / -8.1% (worse than C0's -4.5%), stacked fits put ~0 weight on it, and its gap to the line has r = -0.02
 with the result. Results: `docs/results/2026-12-02-torvik-totals-results.md`. The owner decides the purchase.
+
+### 2026-12-02: extended ratings-edge test: Torvik adds no edge at earlier/softer lines, on spreads, early season or via moves; still don't buy KenPom
+**Why:** the first Torvik test was narrow (totals, 21:00 WH); the owner wanted the plausible places tested before
+ruling KenPom out. **What:** pre-registered 8 rules + 2 move hypotheses (`docs/results/2026-12-02-ratings-edge-extended-preregistration.md`,
+`31d9d60`; Amendment 1 `048b08a` before outcomes: the 15:00 book is WH, else DraftKings, else FanDuel, since WH
+quotes only 257 games at 15:00 in 2024-25). 2022-23 to 2024-25, walk-forward. None pass. Torvik is -3.5% at the
+15:00 line, -2.2% at the best of 10 books, -3.9% vs ESPN openers (upper bound) and -5.9% / -6.1% on spreads.
+Nov-Dec is -3.4%, against both models -2.6% and with the move -1.8% (n 392). Torvik's 15:00 gap predicts ~5% of
+the overnight totals move in 2 of 3 seasons (fails), and no spread move. Results:
+`docs/results/2026-12-02-ratings-edge-extended-results.md`. Exploratory lead, not about KenPom: the models'
+own C0 cell is +0.3% / +1.3% at 15:00 (book / best line) vs -4.5% at 21:00, so line timing may matter more than
+ratings. That needs its own pre-registration. The owner decides the purchase.
+
+### 2026-12-02: pre-register a "bet earlier" test of et-v1 (18:00 PT at William Hill vs 21:00); no scoring yet
+**Why:** the ratings-edge study found, by looking, that et-v1's cell (C0) does better at the 15:00 lines (+0.3%
+book, +1.3% best line) than at the 21:00 WH line (-4.5%). That fits et-v2's momentum finding (the market takes part
+of the edge before 21:00), but none of it is significant. **What:** `docs/results/2026-12-02-bet-earlier-preregistration.md`.
+- **Bet time:** T = 18:00 PT on D-1 at WH, using The Odds API `williamhill_us` capture.
+  - WH is the only book the owner can bet the night before; Circa posts tomorrow's college lines around 07:00 on
+    game day.
+  - The et-v1 inputs exist from about 14:05 every day.
+  - WH's feed quotes about 70% of games (75% of et-v1's bets) at 18:00, but only 4-31% at 15:00.
+- **Primary test (H1):** a paired comparison of the same et-v1 picks, qualified at the 18:00 line, graded at
+  18:00 vs 21:00. It passes if the line-gain CI is above 0, the paired units are > 0 and n >= 500.
+- **H2:** standalone ROI at 18:00.
+- **Verdict:** at D = 2027-03-14, with one extension to 2027-04-05 if n < 500. No interim ROI.
+- **Audit:** the 2025-26 held-out part is **compromised**. et-v1 was tuned on 2025-26 against the opener, and
+  2025-26 C0 outcomes split by the 15:00 -> 21:00 move were seen in the factor scan. So it is descriptive only.
+- **Counts only were computed** (`work/bet-earlier-2026-12-02/`).
+- **Unchanged:** et-v1 and its 21:00 log.
+- **Proposed builds for the owner** (none built): a grading module and CLI; a write-once 18:00 picks log; an 18:00
+  data source after the Odds API credits end (renewed key, or an 18:00 OddsPapi Caesars grab). The last is decided
+  with the momentum continuation by 2026-12-16.

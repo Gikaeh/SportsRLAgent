@@ -269,6 +269,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser(
+        "bet-earlier",
+        help="pre-registered bet-earlier test of et-v1 (18:00 WH vs 21:00): log (write-once T"
+        " log) | status (counts only) | grade [--verdict] (watch-only;"
+        " `deepsports bet-earlier -h`)",
+        add_help=False,
+    )
+
+    sub.add_parser(
         "early-totals",
         help="night-before college totals forward test et-v1: log|grade|status|context (watch-only;"
         " `deepsports early-totals -h`)",
@@ -331,6 +339,10 @@ def main(argv: list[str] | None = None) -> int:
         from deepsports.analysis.parlay_forward_cli import main as parlay_main
 
         return parlay_main(argv[1:])
+    if argv[:1] == ["bet-earlier"]:  # its own parser; files + one read-only open
+        from deepsports.analysis.bet_earlier_cli import main as bet_earlier_main
+
+        return bet_earlier_main(argv[1:])
     if argv[:1] == ["early-totals"]:  # its own parser; files + brief read-only opens
         from deepsports.analysis.early_totals_cli import main as early_main
 

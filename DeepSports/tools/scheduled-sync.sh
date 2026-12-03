@@ -114,6 +114,24 @@ if ! timeout -k 15 300 uv run deepsports parlay-forward grade; then
   echo "$(ts) parlay-forward grade reported errors (continuing)"
 fi
 
+# Bet-earlier test of et-v1 (watch-only, pre-registered 2026-12-02): grade 18:00-vs-21:00 pairs into
+# reports/bet-earlier/*.jsonl (append-only, idempotent; safe at 08:00 and 14:00). Counts only before
+# the verdict. `--verdict --once` is refused (exit 4) until the verdict date; on the first run after
+# it, it writes verdict.json once and the verdict goes to Discord (the owner runs no commands).
+# Exit 5 = already recorded. One brief read-only warehouse open. Non-fatal; capped at 5 min.
+be_out=$(timeout -k 15 300 uv run deepsports bet-earlier grade --verdict --once 2>/dev/null)
+be_st=$?
+echo "$(ts) $(printf '%s\n' "$be_out" | head -1) (exit $be_st)"
+if [ "$be_st" -eq 0 ]; then
+  python3 "$HOME/.claude/tools/notify.py" --kind info "Bet-earlier test verdict (et-v1 at 18:00 vs 21:00 WH):
+$(printf '%s\n' "$be_out" | tail -n +2)" || true
+fi
+
+# One-time owner reminders (the owner runs no commands; decisions come to Discord). 14:00 run only.
+if [ "$(date +%F)" = "2026-12-14" ] && [ "$((10#$(date +%H)))" -ge 12 ]; then
+  python3 "$HOME/.claude/tools/notify.py" --kind info "Decision needed by Dec 16: the Odds API line capture ends ~Dec 24. To keep the bet-earlier and momentum tests going, either renew the Odds API key or approve a cheap 18:00 Caesars (OddsPapi) grab (~30 requests/month). Without one, both tests stop around Dec 24 and likely end inconclusive. Reply in Claude to choose." || true
+fi
+
 # Calendar sync scrapped for now (owner, 2026-11-13; DECISIONS). The skill and `deepsports upcoming`
 # stay; nothing here calls Claude any more.
 status=0

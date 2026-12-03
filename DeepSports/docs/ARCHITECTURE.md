@@ -73,6 +73,13 @@ diagram in the same change (see CLAUDE.md).
   inputs (`reports/momentum-forward/frozen/`), one read-only warehouse open for games, finals and closes, and
   appends `nights`/`bets`/`grades.jsonl` under `reports/momentum-forward/`. `status` shows coverage only; the
   test (`grade --verdict`) is gated on the pre-registered verdict date.
+- Bet-earlier test of et-v1 (`deepsports bet-earlier log|status|grade`; `analysis/bet_earlier.py` pure,
+  `bet_earlier_cli.py` I/O; pre-registered 2026-12-02): at the 18:00 capture slot `tools/oddsapi-live.sh` runs
+  `log`, which applies the et-v1 rule at WH's 18:00 line to tomorrow's games (DS rows made by T, one read-only
+  open; ManualBets export fresh at T) and appends the picks write-once to `reports/bet-earlier/picks.jsonl`.
+  `grade` (by hand) rebuilds each night from the captures (18:00 and 21:00 WH lines), the momentum freezes
+  (1830/1900/1930) and the T log, and appends `nights`/`bets`/`grades.jsonl`; `status` shows counts only and
+  `grade --verdict` is gated after D 2027-03-14. Part A (2025-26, descriptive): `tools/bet_earlier_part_a.py`.
 - Parlay-leg forward test grading (`deepsports parlay-forward status|grade`; `analysis/parlay_forward.py` pure,
   `parlay_forward_cli.py` I/O, `analysis/shooting_luck.py` for F4): F1 college overs at venues >= 1,200 m, F2 NBA
   rest edge ATS, F3 Circa vs Pinnacle college totals, F4 et-v1 legs split by shooting luck. One read-only

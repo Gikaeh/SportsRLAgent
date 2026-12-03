@@ -368,6 +368,19 @@ wins, re-runs add only new keys; rows are never edited. No stakes (1 notional un
 | `bets.jsonl` | `day`, `game_id` | One row per base-cell bet at T: `side`, WH `line`/`price` (null = graded at -110), DS (`ds_total`, `ds_version`, `ds_created_at`), `mb_total`, `avg_edge`, opener `o_book`/`o_line`/`o_ts`, `b_at_t`, momentum `m` (null = undefined), H3 `best_book`/`best_line`/`best_price`, `arms` (REF, H1-H5), `segment` |
 | `grades.jsonl` | `day`, `game_id` | One row per bet whose game is final: `final_total`, `close` (latest `closing` total in 100-220), `wh0900` (WH at 0@09:00), and `wh` / `best` = {line, price, pnl, win (1/0/null push), be, clv_close, clv_0900} |
 
+### `reports/bet-earlier/*.jsonl`
+Records of the bet-earlier test of et-v1 (`analysis/bet_earlier.py`, readings of the spec in its docstring;
+pre-registration `docs/results/2026-12-02-bet-earlier-preregistration.md`). **Append-only:** the first row per
+key wins, re-runs add only new keys; rows are never edited. No stakes (1 notional unit). Quotes are WH
+(`williamhill_us`) `[point, over price, under price]` (a null price is graded at -110).
+| File | Key | Contents |
+|---|---|---|
+| `picks.jsonl` | `game_id` | The write-once T log (`bet-earlier log`, 18:00 slot of `tools/oddsapi-live.sh`): one row per T pick of tomorrow's games: `day`, `away`/`home` (display names), `tip_utc`, `side`, `line_t`, `price_t`, `wh_t`, `avg_edge_t`, DS (`ds_total`, `ds_version`, `ds_created_at`), MB (`mb_total`, `mb_created_at`, `mb_sha256` of the export), `t_ts`, `t_slot` (1800 \| 1730), `t_fallback`, `capture_file`, `logged_at`, `segment` |
+| `runs.jsonl` | none | One row per `log` run: `ran_at`, `day`, `status` (ok, MB not fresh at T, waiting for T, no capture, busy, refused), T capture, `mb_created_at`, counts, `new` |
+| `nights.jsonl` | `day` | One row per night D once the 21:30 fallback window has passed (`bet-earlier grade`): `t_slot`/`t_fallback`, `l21_slot`/`l21_fallback`, `sources` (frozen 1830/1900/1930, `tlog`), `status` (`ok` or why the night is out), `counts` |
+| `bets.jsonl` | `day`, `game_id` | One row per game that qualifies at T (`side_t`) or at 21:00 (`side_21`, same inputs): `wh_t`, `wh_21`, `wh_15`, slots and fallback flags, DS/MB with `created_at` and `ds_source`/`mb_source`, `avg_edge_t`, `segment` |
+| `grades.jsonl` | `day`, `game_id` | One row per final game: `final_total`, `close`, `t` / `t21` / `t15` (the T pick at T, 21:00, 15:00) and `p21` (the 21:00 pick at L_21) = {line, price, pnl, win (1/0/null push), be, clv_close}, `g` (line gain), `d` (paired units), `price_gain` |
+
 ### `reports/parlay-forward/*.jsonl`
 Records of the parlay-leg forward test F1-F4, written by `deepsports parlay-forward grade`
 (`analysis/parlay_forward.py`, readings of the spec in its docstring). **Append-only:** the first row per key

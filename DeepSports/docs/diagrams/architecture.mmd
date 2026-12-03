@@ -43,13 +43,13 @@ flowchart TB
     MBEXPORT -->|"ssh + scp: NBA"| RPI
     ODDSJOB["tools/odds-snapshot.sh<br/>launchd every 30 min (:15 · :45)<br/>skips if the writer lock is held"]
     PRETIPJOB["tools/pretip.sh<br/>launchd every 30 min (:20 · :50)<br/>NBA games tipping in 5-100 min<br/>skips if the writer lock is held"]
-    OALIVEJOB["tools/oddsapi-live.sh<br/>launchd 09:00 + every 30 min 12:00-21:30<br/>~84 credits/day · until 2026-12-24 · reserve 2000<br/>files only, never a writer<br/>18:30 · 19:00 · 19:30 → momentum-freeze"]
+    OALIVEJOB["tools/oddsapi-live.sh<br/>launchd 09:00 + every 30 min 12:00-21:30<br/>~84 credits/day · until 2026-12-24 · reserve 2000<br/>files only, never a writer<br/>18:00 → bet-earlier log<br/>18:30 · 19:00 · 19:30 → momentum-freeze"]
     SYNCF -->|read| SYNC
   end
 
   subgraph PIPE["Data collection: src/deepsports"]
     direction LR
-    CLI["cli.py --league nba|ncaab<br/>update · backfill · odds-history · odds-snapshot · pretip · migrate ·<br/>predict · paper log|report · injuries-backfill · prices-backfill · odds-orient ·<br/>ensemble-bets context|tally|table|grade · model-picks run|grade ·<br/>moon · circa read|ingest|status · books grab|status · torvik fetch|map|status ·<br/>venues fetch|build|status · odds-api-history plan|probe|pull|status|live ·<br/>momentum-freeze · momentum-forward · parlay-forward · early-totals · upcoming · check · serve"] --> PIPELINE["pipeline.py<br/>idempotent jobs"]
+    CLI["cli.py --league nba|ncaab<br/>update · backfill · odds-history · odds-snapshot · pretip · migrate ·<br/>predict · paper log|report · injuries-backfill · prices-backfill · odds-orient ·<br/>ensemble-bets context|tally|table|grade · model-picks run|grade ·<br/>moon · circa read|ingest|status · books grab|status · torvik fetch|map|status ·<br/>venues fetch|build|status · odds-api-history plan|probe|pull|status|live ·<br/>momentum-freeze · momentum-forward · bet-earlier · parlay-forward · early-totals · upcoming · check · serve"] --> PIPELINE["pipeline.py<br/>idempotent jobs"]
     PIPELINE --> SRC["sources/espn.py<br/>EspnBasketball(league)<br/>site + core endpoints"] --> HTTP["http.py PoliteClient<br/>1 req/s · retry/backoff"]
     PIPELINE --> PARSE["parse_espn.py<br/>pure raw → rows"] --> STORE["store.py<br/>schema + upserts"]
     QUAL["quality.py<br/>data checks"]
@@ -61,6 +61,7 @@ flowchart TB
     VENUES["venue_geo.py · venues_cli.py · sources/geonames.py<br/>venues fetch|build|status · offline after 2 downloads<br/>backfill games.venue_id from cached scoreboards<br/>geocode city → lat/lon · elevation · IANA tz"]
     MFREEZE["momentum_freeze.py · momentum-freeze<br/>tomorrow's college DS predictions (read-only open)<br/>+ copy of .sync/manualbets-export.json<br/>write-once, momentum forward test inputs at T"]
     MFWD["analysis/momentum_forward · momentum-forward status|grade<br/>pre-registered momentum test at T (19:00 PT WH line)<br/>REF · H1-H3 · H4-H5 · status = coverage only<br/>grade --verdict gated · append-only jsonl"]
+    BEARLY["analysis/bet_earlier · bet-earlier log|status|grade<br/>pre-registered et-v1 at WH 18:00 vs 21:00 (H1 paired, H2 ROI)<br/>log = write-once T log at 18:00 · status = counts only<br/>grade --verdict gated · append-only jsonl"]
     PFWD["analysis/parlay_forward · parlay-forward status|grade<br/>pre-registered parlay legs F1-F4 (altitude overs · NBA rest ·<br/>Circa vs Pinnacle · et-v1 by shooting luck, analysis/shooting_luck)<br/>status = counts only · grade --verdict gated · append-only jsonl"]
     CIRCA["circa/ · circa read|ingest|status<br/>iCloud inbox ingest · headless Claude transcribes<br/>validate lines · match to games (brief read-only open)<br/>no DuckDB table"]
   end
@@ -74,6 +75,7 @@ flowchart TB
     OAHFS[("raw/oddsapi/historical/sport/markets/regions/<br/>UTC-stamp.json.gz + ledger.jsonl<br/>raw/oddsapi/live/sport/UTC-slot.json.gz + ledger.jsonl")]
     MFREEZEFS[("reports/momentum-forward/frozen/D/HHMM/<br/>ds_predictions.json · manualbets-export.json + meta")]
     MFWDFS[("reports/momentum-forward/<br/>nights · bets · grades.jsonl")]
+    BEARLYFS[("reports/bet-earlier/<br/>picks · runs · nights · bets · grades.jsonl")]
     PFWDFS[("reports/parlay-forward/<br/>legs · days.jsonl")]
     GEOFS[("raw/geonames/cities500.zip · US.zip<br/>GeoNames gazetteer dumps")]
     TORVIKFS[("raw/cbbdata/torvik_archive/YYYY.parquet<br/>2015-2025 · config/torvik_teams.csv")]
@@ -197,6 +199,12 @@ flowchart TB
   OAHFS -->|"live college captures"| MFWD
   DB -->|"read-only: games · finals · closes"| MFWD
   MFWD -->|"append-only"| MFWDFS
+  CLI --> BEARLY
+  OALIVEJOB -->|"18:00"| BEARLY
+  OAHFS -->|"live college captures"| BEARLY
+  MFREEZEFS -->|"frozen DS + MB"| BEARLY
+  DB -->|"read-only: games · predictions · finals · closes"| BEARLY
+  BEARLY -->|"append-only"| BEARLYFS
   CLI --> PFWD
   DB -->|"read-only: games · venues · rest · closes · box scores"| PFWD
   ETOT -->|"et-v1 bets.jsonl"| PFWD

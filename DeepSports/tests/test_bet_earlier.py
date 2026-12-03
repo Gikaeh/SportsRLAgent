@@ -581,3 +581,27 @@ def test_load_t_captures_reads_only_the_t_windows(tmp_path):
             json.dump({"timestamp": iso(t + timedelta(seconds=5)), "data": []}, fh)
     caps = cli.load_t_captures(tmp_path, D)
     assert [c["file"][9:13] for c in caps] == ["0130", "0200"]  # 17:30 and 18:00 PST in UTC
+
+
+def test_grade_verdict_once_records_and_posts_a_single_time(tmp_path, monkeypatch, capsys):
+    import argparse
+
+    rows, _ = _many(1, 1)
+    infos = [
+        {"day": "2026-12-03", "t_slot": "1800", "t_fallback": False, "status": "ok", "ready": True}
+    ]
+    finals = {r["game_id"]: 160.0 for r in rows}
+    monkeypatch.setattr(cli, "evaluate_all", lambda a, now: (infos, rows, finals, {}))
+    monkeypatch.setattr(cli, "_tz_now", lambda: datetime(2027, 3, 20, tzinfo=UTC))
+    monkeypatch.setattr(cli.be, "verdict_ready", lambda *a, **k: (True, "2027-03-14", "test"))
+    monkeypatch.setattr(cli.be, "run_test", lambda *a, **k: {"h1": "inconclusive"})
+    monkeypatch.setattr(cli.be, "render_verdict", lambda r: "VERDICT TEXT")
+    args = argparse.Namespace(
+        out_dir=str(tmp_path), verdict=True, final=False, once=True, json=False,
+        owner_bets=str(tmp_path / "none.jsonl"),
+    )  # fmt: skip
+    assert cli.cmd_grade(args) == 0
+    assert "VERDICT TEXT" in capsys.readouterr().out
+    assert json.loads((tmp_path / "verdict.json").read_text())["h1"] == "inconclusive"
+    assert cli.cmd_grade(args) == cli.ALREADY_EXIT
+    assert "VERDICT TEXT" not in capsys.readouterr().out

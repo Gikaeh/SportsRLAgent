@@ -49,6 +49,7 @@ EARLY_TOTALS_BETS = config.REPORTS_DIR / "early-totals" / "bets.jsonl"
 MB_EXPORT = config.ROOT / ".sync" / "manualbets-export.json"
 BUSY_EXIT = 3
 REFUSED_EXIT = 4
+ALREADY_EXIT = 5  # grade --verdict --once: the verdict was already recorded
 FILES = {
     "picks": "picks.jsonl",
     "runs": "runs.jsonl",
@@ -292,6 +293,11 @@ def cmd_grade(args) -> int:
     )
     if not args.verdict:
         return 0
+    verdict_file = out / "verdict.json"
+    once = getattr(args, "once", False)
+    if once and verdict_file.exists():
+        print("bet-earlier verdict: already recorded (verdict.json); nothing new")
+        return ALREADY_EXIT
     rows_l = list(be.first_by_key(read_jsonl(p["bets"])).values())
     grades_l = be.first_by_key(read_jsonl(p["grades"]))
     ok, cutoff, why = be.verdict_ready(rows_l, grades_l, now, final=args.final)
@@ -301,6 +307,9 @@ def cmd_grade(args) -> int:
     owner = [b for b in read_jsonl(Path(args.owner_bets)) if b.get("rule_version") == RULE_VERSION]
     result = be.run_test(rows_l, grades_l, cutoff, owner)
     result["reason"] = why
+    if once:  # write-once record, so the scheduled run posts the verdict a single time
+        with verdict_file.open("x") as f:
+            json.dump(result | {"computed_at": mf._iso(now)}, f, indent=1, default=str)
     print(json.dumps(result, indent=1, default=str) if args.json else be.render_verdict(result))
     return 0
 
@@ -509,11 +518,15 @@ def main(argv: list[str]) -> int:
                            help="compute the test (refused before the verdict)")  # fmt: skip
             s.add_argument("--final", action="store_true",
                            help="with --verdict: collection stopped for good")  # fmt: skip
+            s.add_argument("--once", action="store_true",
+                           help="with --verdict: write verdict.json once")  # fmt: skip
             s.add_argument("--json", action="store_true")
             s.add_argument("--owner-bets", default=str(EARLY_TOTALS_BETS))
     args = p.parse_args(argv)
     if getattr(args, "final", False) and not args.verdict:
         p.error("--final needs --verdict")
+    if getattr(args, "once", False) and not args.verdict:
+        p.error("--once needs --verdict")
     try:
         config.require_data_dir()
     except config.DataDirUnavailable as e:

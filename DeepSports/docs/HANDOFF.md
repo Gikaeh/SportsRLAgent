@@ -90,7 +90,7 @@ Pre-registration `docs/results/2026-12-02-bet-earlier-preregistration.md` (froze
 log|status|grade` (`analysis/bet_earlier.py`) and Part A `tools/bet_earlier_part_a.py` (descriptive; not run).
 `log` runs at the 18:00 slot of `tools/oddsapi-live.sh` (non-fatal) and writes `reports/bet-earlier/picks.jsonl`;
 first counted night D = 2026-12-03, but only once this branch is merged and the launchd job runs it. `status` =
-counts only; `grade` by hand; `grade --verdict` refuses before D 2027-03-14 has settled. Continuation after the Odds
+counts only; `grade --verdict --once` runs in scheduled-sync (08:00/14:00) and posts the verdict to Discord once; it refuses before D 2027-03-14 has settled. Continuation after the Odds
 API capture stops (2026-12-24) is the owner's call (pre-reg build step 3).
 
 ## Known gaps / gotchas

@@ -12,7 +12,7 @@ other docs on demand via the index in README.md.
 | Evening night-before lines at 21:00 (watch-only opening-totals forward test, added 2026-11-14): `books grab --early` writes tomorrow's William Hill (Caesars) lines to `books/williamhill/early/<date>.json`, then `circa read --early --book williamhill` (the owner's WH opening screenshots, uploaded by 21:00 on the `/circa` page, "Tomorrow (opening)"), then `early-totals log` (pre-registered `et-v1`, amended 2026-11-16: WH screenshot lines first, Caesars feed for gaps; verdict at 300 bets), then Circa's opening read (recorded only) | launchd `com.deepsports.books-evening` → `tools/books-evening.sh` | `~/Library/Logs/DeepSports/books.log` · `deepsports books status --early` · `deepsports early-totals status\|grade` |
 | Pre-tip injury refresh at :20 and :50: NBA games tipping in 5-100 min → fresh ESPN injury report → v1.1i predictions (installed 2026-11-10) | launchd `com.deepsports.pretip` → `tools/pretip.sh` | `~/Library/Logs/DeepSports/pretip.log` (one line per run) · `deepsports status` (`pretip v1.1i` runs) |
 | The Odds API live capture (built and installed 2026-11-23; momentum night 1 = 2026-11-23): college + NBA totals/spreads, 10 books, 09:00 + every 30 min 12:00-21:30, ~84 credits/day, stops after 2026-12-24 or under 2,000 credits; at 18:30/19:00/19:30 it also runs `momentum-freeze` (momentum forward-test inputs, `reports/momentum-forward/frozen/`); the 08:00/14:00 sync then records and grades them (`momentum-forward grade`; `status` for coverage, no ROI before the verdict) | launchd `com.deepsports.oddsapi-live` → `tools/oddsapi-live.sh` | `~/Library/Logs/DeepSports/oddsapi-live.log` · `data/raw/oddsapi/live/ledger.jsonl` |
-| Discord turn notifications | global Stop/Notification hooks → `~/.claude/tools/notify.py` | |
+| Discord turn notifications | Claude: global Stop/Notification hooks; Codex: `notify` in `~/.codex/config.toml` (`--codex`); both → `~/.claude/tools/notify.py` | |
 
 Restart the server after code changes: `launchctl kickstart -k gui/$(id -u)/com.deepsports.serve`.
 Rebuild clients: `(cd web && npm run build)`, `(cd glasses && npm run build)`; Even Hub package: `npm run pack:lan`.
@@ -81,7 +81,20 @@ give uv's Python Full Disk Access; deploying BetDesk is still the owner's (`../B
   commits f8ce5bc + 6bda7aa on branch `research/nba-totals-preregistration`) before the pull; totals only, 10 books,
   -1@21:00 / 0@09:00 / 0@15:00, 2023-24 to 2025-26 (~19K credits; log `work/nba-totals-prereg-2026-11-23/pull.log`).
   Scored 2026-11-23: **FAIL** (pooled -3.45%, 0 of 3 seasons positive; `docs/results/2026-11-23-nba-totals-nt-v1-results.md`); NBA night-before totals dropped, no 2026-27 pull needed.
-- **Odds API credits:** 22,580 left after the NBA pull, usable until about 2026-12-23; the live capture needs ~2.6K.
+- The November balance after the NBA pull was 22,580.
+- **December Odds API purchase: done 2026-12-08** (owner OK Dec 7; plan `research/2026-12-07-odds-api-credit-plan.md`).
+  - Bought 9,594 historical snapshots, 95,940 credits (= the reviewed ceiling): college evening totals 11,740
+    (-1@17:00, -1@19:00, 2022-23..2025-26, 1,174), college near-tip totals 64,020 (6,466 request times, 49 reused from
+    November), NBA spreads 19,080 (-1@21:00, 0@09:00, 0@15:00, 2023-24..2025-26, 1,908), quality pool 1,100 (110
+    gap-recovery snapshots for games the provider listed 10-30 min earlier than ESPN). Pilots (3 x 200) included.
+    No duplicate purchase; every call cost 10. Balance after: **3,428 = live reserve** (2,000 + 4 x 357 slots);
+    only the scheduled live capture may spend the key until Dec 24.
+  - Coverage checks: all pass. Full table: `work/oddsapi-december-2026-12-07/coverage.csv` (volume).
+  - Tables (descriptive; no ROI): `reports/oddsapi-december-2026/college_line_movement.{csv,parquet}`,
+    `nba_spread_tracker.{csv,parquet}`, `summary.md`. Built by `work/oddsapi-december-2026-12-07/build_tables.py`
+    (with `lib.py`, `coverage.py`, `gaps.py`, `run_batches.py`, `reserve.py`; batch ledger `batches.jsonl`).
+  - Code (uncommitted, for review): `odds-api-history manifest-pull`, superset cache check, quota stop rules
+    (DECISIONS 2026-12-08). Finish line: 907 passed, 1 known failure (`test_moon_mix` Circa fallback, pre-existing).
 - **To do:**
   - Grade the Nov 23 bets after the 2026-11-24 08:00 sync (games tip tonight) in `logs/college_basketball/betting/bets.csv`: 13 WH and 2 Circa, plus a $0.25 13-leg parlay and a $3 2-leg Circa parlay.
 
@@ -130,3 +143,13 @@ API capture stops (2026-12-24) is the owner's call (pre-reg build step 3).
 7. ~~`exclude-newer` vs `uv.lock` mismatch~~: settled 2026-11-16 (`exclude-newer` = 2026-11-10, the lock's date).
 8. Player impact: better ratings (box-score prior or stint-level RAPM) gated on a face-validity check; only then a
    possible `v1.2i` shadow with snapshot OUT lists (ROADMAP, Features and ratings).
+
+
+## Friends’ FanDuel sheet (Codex, 2026-12-06; in progress)
+On Dec 7, 11 new screenshots for Dec 8 were archived/imported under `williamhill/screenshots/early/2026-12-08/`. Reader matched 180/184 lines; manually matched IUPUI (IU Indianapolis) at Kansas State, game 401909802, for the four remaining lines. Preview `/private/tmp/deepsports-preview-20261208` has 13 WH qualifiers from 42 games with both models and WH lines. Sent 13 screenshot-game FanDuel qualifiers using the 20:00 capture; per-part receipt `reports/friends-sheet/2026-12-08.0.sent`. No official early-totals rows written by the preview. ESPN finals gave Dec 7 singles 4-3 and the pregame top five 2-3; parlay 99 settled via appended loss row 101 and owner approved grading the seven singles. Owner's Dec 8 13-leg parlay logged as moon row 102, receipt archived in `williamhill/bet-receipts/2026-12-07/`; appended 13 confirmed straight bets at the same lines. Owner confirmed all 13 straight bets at -110 and approved filling the prices and potential profits.
+
+Later on Dec 6, the owner supplied a parlay receipt through `DeepSports/Images/`; it was verified and archived under the external volume's `williamhill/bet-receipts/2026-12-06/`. The Dec 7 seven-leg parlay is moon bet id 99; seven straight bets were appended to the college log after the owner confirmed the same lines and prices. Their recorded time is approximate from the receipt. Five Dec 6 singles were graded and the earlier parlay settled by an appended loss row; see the root decision.
+
+On Dec 6 the owner supplied four WH screenshots via `DeepSports/Images/`. Originals were verified and moved into `williamhill/screenshots/early/2026-12-07/` on the external volume; reader-compatible copies were imported there. `circa read` matched 56/60 lines; the four NC Central–VCU lines were manually matched to game 401920204. Preview scratch `/private/tmp/deepsports-preview-20261207-v2` has seven WH qualifiers. Discord accepted seven screenshot-game FanDuel qualifiers using the 20:30 Odds API capture, sent manually at the owner's request; no automatic receipt was created, so avoid duplicate delivery. SFTP preference is in root `docs/OWNER-PREFERENCES.md`.
+
+`analysis/friends_sheet.py` and `tests/test_friends_sheet.py` implement a FanDuel et-v1 sheet using the 21:00 capture. Its scheduled send was removed: owner wants prediction delivery only when they send screenshots and ask for predictions. The existing module does not yet handle that workflow; adapt it before the next requested send. Separate webhook file `~/.config/deepsports/friends-discord-webhook` is installed, mode 600; Discord accepted an owner-requested test message with a DiscordBot user agent. Verify predictions end-to-end only when the owner requests them. Existing Odds API capture ends 2026-12-24. Earlier full suite: 898 pass, two sandbox cache failures passed outside sandbox; existing `test_moon_mix.py::test_cli_discord_falls_back_without_circa_file` fails independently.

@@ -3,6 +3,9 @@
 The orchestrator role, the dev-agent registry, adding agents/skills/tools and the DeepSeek
 collaborator are repo-wide: `../AGENTS.md`. This file covers DeepSports only.
 
+**Rules and key commands are in `CLAUDE.md` next to this file** (one DuckDB writer, external
+drive, finish line). Claude loads it; Codex must read it by hand before working here.
+
 ## Who owns what here
 | Root dev agent | DeepSports paths |
 |---|---|

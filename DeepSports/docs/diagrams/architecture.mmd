@@ -62,6 +62,7 @@ flowchart TB
     MFREEZE["momentum_freeze.py · momentum-freeze<br/>tomorrow's college DS predictions (read-only open)<br/>+ copy of .sync/manualbets-export.json<br/>write-once, momentum forward test inputs at T"]
     MFWD["analysis/momentum_forward · momentum-forward status|grade<br/>pre-registered momentum test at T (19:00 PT WH line)<br/>REF · H1-H3 · H4-H5 · status = coverage only<br/>grade --verdict gated · append-only jsonl"]
     BEARLY["analysis/bet_earlier · bet-earlier log|status|grade<br/>pre-registered et-v1 at WH 18:00 vs 21:00 (H1 paired, H2 ROI)<br/>log = write-once T log at 18:00 · status = counts only<br/>grade --verdict gated · append-only jsonl"]
+    FRIENDS["analysis/friends_sheet.py<br/>et-v1 rule at FanDuel 21:00 line<br/>college predictions · no private bets or stakes"]
     PFWD["analysis/parlay_forward · parlay-forward status|grade<br/>pre-registered parlay legs F1-F4 (altitude overs · NBA rest ·<br/>Circa vs Pinnacle · et-v1 by shooting luck, analysis/shooting_luck)<br/>status = counts only · grade --verdict gated · append-only jsonl"]
     CIRCA["circa/ · circa read|ingest|status<br/>iCloud inbox ingest · headless Claude transcribes<br/>validate lines · match to games (brief read-only open)<br/>no DuckDB table"]
   end
@@ -135,6 +136,7 @@ flowchart TB
     CORE[(ESPN core API<br/>historical odds)]
     GCAL[[Google Calendar]]
     DISCORD[[Discord webhook]]
+    FDISCORD[[Friends Discord webhook<br/>separate credential]]
     ICLOUD[[iCloud Drive<br/>DeepSports Circa inbox]]
     ODDSPAPI[[OddsPapi v4<br/>free tier 250 req/month]]
     GEONAMES[[GeoNames dumps<br/>download.geonames.org · keyless · CC BY]]
@@ -201,6 +203,10 @@ flowchart TB
   MFWD -->|"append-only"| MFWDFS
   CLI --> BEARLY
   OALIVEJOB -->|"18:00"| BEARLY
+  OAHFS -->|"FanDuel 21:00 capture"| FRIENDS
+  DB -->|"read-only games and predictions"| FRIENDS
+  MBEXPORT -->|"model predictions"| FRIENDS
+  FRIENDS -->|"qualified games only"| FDISCORD
   OAHFS -->|"live college captures"| BEARLY
   MFREEZEFS -->|"frozen DS + MB"| BEARLY
   DB -->|"read-only: games · predictions · finals · closes"| BEARLY

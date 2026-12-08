@@ -26,6 +26,11 @@ at the end links to the dated results; the "why" for each step is in DECISIONS.m
       live; only after better ratings, and backtest once 2-3 months of snapshots exist
 - [ ] Rolling SRS/SOS beside Elo (with home-court term), measured incrementally
 - [ ] Store play-by-play events in the warehouse if a play-by-play feature is ever wanted (`parse_pbp.py` is ready)
+- [ ] (Parked idea 2026-12-03, owner interested) Coach-level offense/defense metric for college totals. Team level is
+      already in the model (`rt_total`/`eff_sum`/`pace_sum`; Torvik tests 2026-12-02: priced in) and nothing is added
+      to the app (owner, DECISIONS 2026-12-03 "later"). Needs a coach-team-season table (none yet). Next, on the
+      owner's OK: coverage check of one free source (ESPN coach endpoints / Barttorvik), then a pre-registered test
+      vs DS + MB at the 21:00 WH line before any model use
 - Skip for now: news/social sentiment scoring, Reddit, NewsAPI, GDELT (no evidence of an edge over the closing
   line). Revisit a beat-reporter watchlist only for *speed* on injury news.
 - Skip: reinforcement learning for bet policy, genetic/mutation search (backtest overfitting on ~1,200 games/season)
@@ -53,6 +58,12 @@ at the end links to the dated results; the "why" for each step is in DECISIONS.m
   [mix](results/2026-11-14-moon-mix-tier.md)
 - [x] **Book lines from OddsPapi** (2026-11-14): `deepsports books grab`, Circa + William Hill (Caesars' feed) for NBA +
   NCAAB; the top 5 show both books, the moon proposal uses Circa's feed with screenshots as the fallback
+- [ ] (Owner's notebook 2026-12-03) `et-v1-fd` friend sheet: et-v1's rule qualified at **FanDuel's** 21:00 line
+  (already in the Odds API live capture until 2026-12-24), college only. Picks only (side, FD line/price, DS/MB),
+  no stakes, not part of et-v1's record, no edge claimed. Owner's answers (2026-12-03): night-before line; sent as
+  a Discord update to a friends' channel the owner creates, on its own webhook (what may be posted: root
+  `docs/DECISIONS.md` 2026-12-03). Implemented 2026-12-06; activation awaits the separate webhook and timing confirmation. Post-12-24 data rides on the
+  2026-12-16 continuation decision (DECISIONS 2026-12-03)
 - [ ] To The Moon next: a BetDesk tab on the same code (needs an integration step; stakes must stay on the Mac)
 - [ ] Review the paper-trade record at the end of the 2026-27 regular season (pre-declared; no rule edits before then, only new versions)
 - [ ] Review the models-only picks record (`deepsports model-picks grade`, with CLV) after a few hundred graded picks.

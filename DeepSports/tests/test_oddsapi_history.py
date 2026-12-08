@@ -225,3 +225,148 @@ def test_pull_resumes_and_respects_reserve(tmp_path, monkeypatch, capsys):
 
     assert oddsapi_cli.main(["status"]) == 0
     assert "6 snapshots" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- quota stops + manifest-pull
+
+
+def _hist_api(
+    state: dict,
+    *,
+    cost: int = 10,
+    drop_headers_after: int | None = None,
+    reset_after: int | None = None,
+):
+    """Mock API: /v4/sports is free; each historical call costs `cost`. Optionally omits the
+    quota headers after N calls or raises the balance (a reset) after N calls."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v4/sports":
+            hdr = {"x-requests-remaining": str(state["remaining"]), "x-requests-last": "0"}
+            return httpx.Response(200, json=[], headers=hdr)
+        state["calls"] += 1
+        state["dates"].append(req.url.params["date"])
+        state["remaining"] -= cost
+        if reset_after is not None and state["calls"] > reset_after:
+            state["remaining"] = 100_000
+        hdr = {"x-requests-remaining": str(state["remaining"]), "x-requests-last": str(cost)}
+        if drop_headers_after is not None and state["calls"] > drop_headers_after:
+            hdr = {}
+        body = {"timestamp": req.url.params["date"], "data": []}
+        return httpx.Response(200, json=body, headers=hdr)
+
+    return handler
+
+
+def _manifest(path: Path, stamps: list[str]) -> Path:
+    path.write_text(
+        "request_ts,game_day,n_games\n" + "".join(f"{s},2024-01-10,1\n" for s in stamps)
+    )
+    return path
+
+
+STAMPS = [
+    "2024-01-11T00:50:00Z",
+    "2024-01-11T01:20:00Z",
+    "2024-01-11T00:50:00Z",  # repeated: fetched once
+    "2024-01-11T02:50:00Z",
+    "2024-01-11T03:50:00Z",
+]
+
+
+def _mp_setup(tmp_path, monkeypatch, handler):
+    monkeypatch.setattr(config, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(oddsapi_cli, "PoliteClient", lambda: _client(handler))
+    monkeypatch.setattr(oah, "read_key", lambda: KEY)
+    man = _manifest(tmp_path / "m.csv", STAMPS)
+    return ["manifest-pull", "--manifest", str(man), "--league", "ncaab"]
+
+
+def test_quota_problem_rules():
+    ok = oah.Credits(990, 10, 10)
+    assert oddsapi_cli.quota_problem(1000, ok, 10) is None
+    assert "missing" in oddsapi_cli.quota_problem(1000, oah.Credits(None, None, None), 10)
+    assert "missing" in oddsapi_cli.quota_problem(1000, oah.Credits(990, 10, None), 10)
+    assert "cost 20" in oddsapi_cli.quota_problem(1000, oah.Credits(980, 20, 20), 10)
+    assert "rose" in oddsapi_cli.quota_problem(1000, oah.Credits(99_990, 10, 10), 10)
+    assert oddsapi_cli.quota_problem(1000, oah.Credits(900, 10, 10), 10) is None  # live job spent
+
+
+def test_manifest_pull_dedupes_reuses_superset_files_and_caps(tmp_path, monkeypatch, capsys):
+    state = {"remaining": 1000, "calls": 0, "dates": []}
+    base = _mp_setup(tmp_path, monkeypatch, _hist_api(state))
+    # a saved totals,spreads file at the second stamp serves a totals request
+    books = list(oah.LIVE_BOOKMAKERS)
+    both = oah.cache_path(
+        "basketball_ncaab",
+        ["totals", "spreads"],
+        ["us"],
+        datetime(2024, 1, 11, 1, 20, tzinfo=UTC),
+        bookmakers=books,
+    )
+    oah.write_cached(both, {"timestamp": "2024-01-11T01:15:00Z", "data": []})
+
+    assert oddsapi_cli.main([*base, "--reserve", "0", "--max-credits", "100", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "4 snapshots planned, 1 cached, 3 to fetch" in out and state["calls"] == 0
+
+    assert oddsapi_cli.main([*base, "--reserve", "0", "--max-credits", "20"]) == 0
+    assert state["dates"] == ["2024-01-11T00:50:00Z", "2024-01-11T02:50:00Z"]  # file order, cap
+    assert "run cap of 20" in capsys.readouterr().out
+
+    assert oddsapi_cli.main([*base, "--reserve", "985", "--max-credits", "100"]) == 0
+    assert state["calls"] == 2  # 980 - 10 < 985: nothing more
+    assert oddsapi_cli.main([*base, "--reserve", "0", "--max-credits", "100"]) == 0
+    assert state["calls"] == 3
+    saved = sorted(
+        p.name for p in (tmp_path / "oddsapi/historical/basketball_ncaab/totals").rglob("*.gz")
+    )
+    assert saved == [
+        "20240111T005000Z.json.gz",
+        "20240111T025000Z.json.gz",
+        "20240111T035000Z.json.gz",
+    ]
+    ledger = oah.read_ledger()
+    assert [e["markets"] for e in ledger] == ["totals"] * 3
+    assert all(KEY not in json.dumps(e) for e in ledger)
+
+
+@pytest.mark.parametrize(
+    "kw, msg",
+    [
+        ({"cost": 20}, "cost 20"),
+        ({"drop_headers_after": 1}, "quota headers missing"),
+        ({"reset_after": 1}, "quota reset"),
+    ],
+)
+def test_manifest_pull_stops_on_quota_problems(tmp_path, monkeypatch, capsys, kw, msg):
+    state = {"remaining": 1000, "calls": 0, "dates": []}
+    base = _mp_setup(tmp_path, monkeypatch, _hist_api(state, **kw))
+    assert oddsapi_cli.main([*base, "--reserve", "0", "--max-credits", "1000"]) == 1
+    out = capsys.readouterr().out
+    assert msg in out
+    assert state["calls"] == (1 if "cost" in kw else 2)  # stops right after the bad call
+    assert len(oah.read_ledger()) == state["calls"]  # what was bought is still saved
+
+
+def test_pull_stops_when_balance_check_has_no_headers(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(config, "RAW_DIR", tmp_path)
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req.url.path)
+        return httpx.Response(200, json=[], headers={})
+
+    monkeypatch.setattr(oddsapi_cli, "PoliteClient", lambda: _client(handler))
+    monkeypatch.setattr(oah, "read_key", lambda: KEY)
+    man = _manifest(tmp_path / "m.csv", STAMPS[:1])
+    args = ["manifest-pull", "--manifest", str(man), "--reserve", "0", "--max-credits", "10"]
+    assert oddsapi_cli.main(args) == 1
+    assert calls == ["/v4/sports"] and "quota headers missing" in capsys.readouterr().out
+
+
+def test_snapshot_manifest_needs_a_time_zone(tmp_path):
+    p = tmp_path / "m.csv"
+    p.write_text("request_ts,game_day\n2024-01-11T00:50:00,2024-01-10\n")
+    with pytest.raises(ValueError):
+        oddsapi_cli.read_snapshot_manifest(str(p))

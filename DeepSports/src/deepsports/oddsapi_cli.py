@@ -1,5 +1,5 @@
-"""`deepsports odds-api-history plan|probe|pull|event-pull|status|live`: The Odds API historical
-snapshots and the scheduled live capture.
+"""`deepsports odds-api-history plan|probe|pull|manifest-pull|event-pull|status|live`: The Odds API
+historical snapshots and the scheduled live capture.
 
 Files only, never DuckDB: gzipped responses under
 RAW_DIR/oddsapi/historical/<sport>/<markets>/<regions>/<UTC stamp>.json.gz plus a credit ledger
@@ -7,6 +7,14 @@ RAW_DIR/oddsapi/historical/<sport>/<markets>/<regions>/<UTC stamp>.json.gz plus 
 a season isn't cached). `pull` is resumable (cached timestamps are skipped), stops before the
 account's remaining credits fall below --reserve, and fetches the first --times entry for every
 game day before the next one, so a short run still completes the night-before snapshots.
+A timestamp counts as cached when a file for it exists in the requested markets folder or in a
+folder whose markets include them (a totals request is served by a saved totals,spreads file).
+Paid runs stop (exit 1) when the quota headers are missing, a call costs more than planned, or the
+remaining balance goes up between calls (a quota reset or a different plan).
+
+`manifest-pull --manifest <csv>` fetches league-wide snapshots at arbitrary request times (rows:
+request_ts ISO UTC, game_day; other columns ignored), e.g. one snapshot shortly before each
+distinct tip time. Same files, ledger, cache check, reserve and stop rules as `pull`.
 
 `event-pull --manifest <csv>` fetches historical per-event odds (period markets such as
 totals_h1 exist only on that endpoint) for the manifest rows (event_id, request_ts ISO UTC,
@@ -27,6 +35,7 @@ import csv
 import logging
 import sys
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 from deepsports import config
@@ -78,7 +87,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_plan_args(pr, times="-1@21:00")
     pr.add_argument("--samples", type=int, default=5, help="game days, spread over the seasons")
     pr.add_argument("--max-credits", type=int, default=100)
-    pr.add_argument("--reserve", type=int, default=0, help="never go below this many credits")
+    pr.add_argument(
+        "--reserve", type=int, default=LIVE_RESERVE, help="never go below this many credits"
+    )
     pr.set_defaults(markets=["totals"])
 
     pu = sub.add_parser("pull", help="resumable bulk pull of the plan (cached ones skipped)")
@@ -87,6 +98,19 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--max-credits", type=int, default=None, help="cap for this run")
     pu.add_argument("--limit", type=int, default=None, help="at most this many requests")
     pu.add_argument("--dry-run", action="store_true", help="show what would be fetched")
+
+    mp = sub.add_parser(
+        "manifest-pull", help="league-wide snapshots at the manifest's request times"
+    )
+    mp.add_argument("--manifest", required=True, help="CSV: request_ts, game_day[, ...]")
+    mp.add_argument("--league", choices=sorted(oah.SPORTS), default="ncaab")
+    mp.add_argument("--markets", type=_csv, default=["totals"])
+    mp.add_argument("--regions", type=_csv, default=["us"])
+    mp.add_argument("--bookmakers", type=_csv, default=list(oah.LIVE_BOOKMAKERS))
+    mp.add_argument("--reserve", type=int, required=True, help="stop above this many credits")
+    mp.add_argument("--max-credits", type=int, required=True, help="cap for this run")
+    mp.add_argument("--limit", type=int, default=None, help="at most this many requests")
+    mp.add_argument("--dry-run", action="store_true", help="show what would be fetched")
 
     ev = sub.add_parser("event-pull", help="historical per-event odds for a manifest of events")
     ev.add_argument("--manifest", required=True, help="CSV: event_id, request_ts[, game_id]")
@@ -169,10 +193,38 @@ def _cost(args: argparse.Namespace, n: int) -> int:
     return oah.cost(n, args.markets, args.regions, args.bookmakers)
 
 
+def _cached_path(sport: str, args: argparse.Namespace, ts: datetime) -> Path | None:
+    """The saved file for this request: the exact markets folder first, else any folder of the
+    same book scope whose markets include the requested ones."""
+    exact = oah.cache_path(sport, args.markets, args.regions, ts, bookmakers=args.bookmakers)
+    if exact.exists():
+        return exact
+    base = exact.parent.parent.parent  # .../historical/<sport>
+    scope = exact.parent.name
+    want = set(args.markets)
+    if base.is_dir():
+        for mdir in sorted(base.iterdir()):
+            if mdir.is_dir() and want <= set(mdir.name.split(",")):
+                p = mdir / scope / exact.name
+                if p.exists():
+                    return p
+    return None
+
+
 def _cached(sport: str, args: argparse.Namespace, ts: datetime) -> bool:
-    return oah.cache_path(
-        sport, args.markets, args.regions, ts, bookmakers=args.bookmakers
-    ).exists()
+    return _cached_path(sport, args, ts) is not None
+
+
+def quota_problem(before: int | None, credits: oah.Credits, per: int) -> str | None:
+    """Why a paid run must stop after this call, or None: missing quota headers, a call that
+    cost more than `per`, or a balance that went up (a quota reset or another plan)."""
+    if credits.remaining is None or credits.last is None:
+        return "quota headers missing"
+    if credits.last > per:
+        return f"call cost {credits.last} credits, expected at most {per}"
+    if before is not None and credits.remaining > before:
+        return f"remaining rose from {before} to {credits.remaining} (quota reset?)"
+    return None
 
 
 def _cmd_plan(args: argparse.Namespace) -> int:
@@ -264,22 +316,16 @@ def _run(
     if on_snapshot:  # report cached ones too
         for sp, ts, d in queue:
             if _cached(sp, args, ts):
-                on_snapshot(
-                    sp,
-                    ts,
-                    d,
-                    oah.read_cached(
-                        oah.cache_path(
-                            sp, args.markets, args.regions, ts, bookmakers=args.bookmakers
-                        )
-                    ),
-                )
+                on_snapshot(sp, ts, d, oah.read_cached(_cached_path(sp, args, ts)))
     if not todo:
         return 0
     key = oah.read_key()
     client = PoliteClient()
     credits = oah.check_quota(client, key)
     print(f"start: {_report(credits)}")
+    if credits.remaining is None:
+        print("stop: quota headers missing on the balance check")
+        return 1
     remaining = credits.remaining
     spent = fetched = 0
     status = 0
@@ -301,13 +347,18 @@ def _run(
             break
         fetched += 1
         spent += credits.last if credits.last is not None else per
-        remaining = credits.remaining
         print(
             f"{sp} {oah.iso(ts)} -> snapshot {data.get('timestamp')} "
             f"{len(data.get('data') or [])} events  {_report(credits)}"
         )
         if on_snapshot:
             on_snapshot(sp, ts, d, data)
+        problem = quota_problem(remaining, credits, per)
+        if problem:
+            print(f"stop: {problem}")
+            status = 1
+            break
+        remaining = credits.remaining
     print(f"done: {fetched} fetched, {spent} credits spent, remaining {remaining}")
     return status
 
@@ -324,6 +375,30 @@ def _cmd_pull(args: argparse.Namespace) -> int:
         max_credits=args.max_credits,
         limit=args.limit,
     )
+
+
+def read_snapshot_manifest(path: str) -> list[tuple[datetime, date]]:
+    """Rows of a manifest-pull manifest: (request time, aware UTC; game day), file order,
+    repeated request times dropped."""
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    out, seen = [], set()
+    for r in rows:
+        ts = datetime.fromisoformat(r["request_ts"].strip().replace("Z", "+00:00"))
+        if ts.tzinfo is None:
+            raise ValueError(f"request_ts without a time zone: {r['request_ts']}")
+        ts = ts.astimezone(UTC)
+        if ts in seen:
+            continue
+        seen.add(ts)
+        out.append((ts, date.fromisoformat(r["game_day"].strip())))
+    return out
+
+
+def _cmd_manifest_pull(args: argparse.Namespace) -> int:
+    sport = oah.SPORTS[args.league]
+    queue = [(sport, ts, d) for ts, d in read_snapshot_manifest(args.manifest)]
+    return _run(args, queue, reserve=args.reserve, max_credits=args.max_credits, limit=args.limit)
 
 
 def _cmd_probe(args: argparse.Namespace) -> int:
@@ -390,6 +465,9 @@ def _cmd_event_pull(args: argparse.Namespace) -> int:
     client = PoliteClient()
     credits = oah.check_quota(client, key)
     print(f"start: {_report(credits)}")
+    if credits.remaining is None:
+        print("stop: quota headers missing on the balance check")
+        return 1
     remaining = credits.remaining
     spent = fetched = 0
     status = 0
@@ -445,9 +523,13 @@ def _cmd_event_pull(args: argparse.Namespace) -> int:
         )
         fetched += 1
         spent += credits.last if credits.last is not None else per
-        if credits.remaining is not None:
-            remaining = credits.remaining
         print(f"{r['event_id']} {oah.iso(r['ts'])} books={len(books)} {_report(credits)}")
+        problem = quota_problem(remaining, credits, per)
+        if problem:
+            print(f"stop: {problem}")
+            status = 1
+            break
+        remaining = credits.remaining
     print(f"done: {fetched} fetched, {spent} credits spent, remaining {remaining}")
     return status
 
@@ -575,6 +657,8 @@ def main(argv: list[str]) -> int:
             return _cmd_probe(args)
         if args.cmd == "pull":
             return _cmd_pull(args)
+        if args.cmd == "manifest-pull":
+            return _cmd_manifest_pull(args)
         if args.cmd == "live":
             return _cmd_live(args)
         if args.cmd == "event-pull":

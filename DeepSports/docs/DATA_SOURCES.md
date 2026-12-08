@@ -256,7 +256,7 @@ adj_o, adj_d, adj_tempo, wab, their ranks, projected records, date, year). ~3 MB
   a GitHub mirror that stops in 2023.
 
 ## Planned (paid month): The Odds API historical odds
-`deepsports odds-api-history plan|probe|pull|status|live` (`src/deepsports/sources/oddsapi_history.py`,
+`deepsports odds-api-history plan|probe|pull|manifest-pull|event-pull|status|live` (`src/deepsports/sources/oddsapi_history.py`,
 `oddsapi_cli.py`; files only, never DuckDB; built 2026-11-19, not run at scale). Step 6 of
 `docs/research/historical-data-plan.md`: one month of the 100K-credit plan, buy, pull, cancel.
 - **Endpoint:** `GET https://api.the-odds-api.com/v4/historical/sports/{basketball_ncaab|basketball_nba}/odds`
@@ -288,6 +288,15 @@ adj_o, adj_d, adj_tempo, wab, their ranks, projected records, date, year). ~3 MB
   bulk snapshots. Files: `data/raw/oddsapi/historical/events/<sport>/<markets>/<scope>/<event_id>/<stamp>.json.gz`,
   ledger `historical/events/ledger.jsonl`. Fixture `oddsapi_historical_event_ncaab_totals_h1_20250302.json`
   (real, 3 books). First use: the 1H check (`docs/results/2026-11-30-ncaab-1h-*.md`).
+- **Snapshots at arbitrary times, added 2026-12-08:** `deepsports odds-api-history manifest-pull
+  --manifest <csv> --reserve N --max-credits N` (columns `request_ts, game_day`; others ignored) buys
+  league-wide snapshots at the listed request times, e.g. one shortly before each distinct college tip
+  time (one call serves every game on it). Same files, ledger, reserve and stop rules as `pull`.
+  First use: the December near-tip college totals (`docs/research/2026-12-07-odds-api-credit-plan.md`).
+- **Reuse and stop rules (2026-12-08):** `pull` and `manifest-pull` treat a timestamp as saved when its
+  file exists in the requested markets folder or in a folder whose markets include them (a `totals`
+  request is served by a saved `totals,spreads` file). Paid runs stop with exit 1 when the quota headers
+  are missing, a call costs more than planned, or the balance rises between calls (a quota reset).
 
 ## The Odds API live capture (owner's key, until about 2026-12-23)
 `deepsports odds-api-history live`, run by launchd `com.deepsports.oddsapi-live`

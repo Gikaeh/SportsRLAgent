@@ -129,7 +129,7 @@ fi
 
 # One-time owner reminders (the owner runs no commands; decisions come to Discord). 14:00 run only.
 if [ "$(date +%F)" = "2026-12-14" ] && [ "$((10#$(date +%H)))" -ge 12 ]; then
-  python3 "$HOME/.claude/tools/notify.py" --kind info "Decision needed by Dec 16: the Odds API line capture ends ~Dec 24. To keep the bet-earlier and momentum tests going, either renew the Odds API key or approve a cheap 18:00 Caesars (OddsPapi) grab (~30 requests/month). Without one, both tests stop around Dec 24 and likely end inconclusive. Reply in Claude to choose." || true
+  python3 "$HOME/.claude/tools/notify.py" --kind info "Decision needed by Dec 16: the Odds API line capture ends ~Dec 24. To keep the bet-earlier and momentum tests going, either renew the Odds API key or approve a cheap 18:00 Caesars (OddsPapi) grab (~30 requests/month). Without one, both tests stop around Dec 24 and likely end inconclusive. Reply to Claude or Codex to choose." || true
 fi
 
 # Calendar sync scrapped for now (owner, 2026-11-13; DECISIONS). The skill and `deepsports upcoming`

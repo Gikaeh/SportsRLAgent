@@ -11,6 +11,6 @@ Claude-specific notes:
   Its skills show up only after you work on files under `DeepSports/`, and they assume that
   folder as the working directory. Run `/ensemble-betting` and `/sync-game-calendar` from a
   session started in `DeepSports/`.
-- Diagrams: Mermaid sources in `DeepSports/docs/diagrams/*.mmd`, rendered with
-  `DeepSports/tools/diagram.sh [file]`. Prefer `flowchart TB` with one subgraph per layer; draw planned items dashed. When
-  explaining architecture or a non-trivial change, draw it and give the owner the SVG path.
+- Codex also works in this repo and can't see Claude's memory. Follow "Session handoff" in
+  `AGENTS.md`: owner preferences go into `docs/OWNER-PREFERENCES.md` (memory may hold a pointer,
+  never the only copy), work in flight into `docs/HANDOFF.md`.

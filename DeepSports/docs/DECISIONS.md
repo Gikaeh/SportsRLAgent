@@ -1040,3 +1040,69 @@ of the edge before 21:00), but none of it is significant. **What:** `docs/result
 - **Proposed builds for the owner** (none built): a grading module and CLI; a write-once 18:00 picks log; an 18:00
   data source after the Odds API credits end (renewed key, or an 18:00 OddsPapi Caesars grab). The last is decided
   with the momentum continuation by 2026-12-16.
+
+### 2026-12-03: FanDuel-line college totals for a friend: accepted as a watch-only sheet, not built yet
+**Why:** owner's notebook (2026-12-03): use FanDuel's lines for predictions for a friend, college basketball only.
+FanDuel is already in the Odds API live capture (`DATA_SOURCES.md`, until 2026-12-24); at the 21:00 PT slot it
+quoted 411 of 448 next-day college totals on 2026-11-23 → 2026-12-02 (WH 413, DraftKings 448). So no new source is needed for now.
+**What (planned, ROADMAP › Betting research):**
+- Same inputs and rule as et-v1 (DS + MB agree, same edge threshold), qualified at **FanDuel's** 21:00 line.
+  Labelled `et-v1-fd`. It is a sheet, not a test: it is not part of et-v1's record, changes nothing in et-v1 or its
+  21:00 log, and claims no edge (et-v1 has none proven; the 2026-11-19 book split shows a different book's line
+  can grade very differently).
+- Picks only: side, FanDuel line and price, DS/MB numbers. No stakes, no Kelly, no bet-log rows. ~~The owner passes it
+  on by hand; the repo sends nothing to third parties~~ (superseded the same day: a Discord update to a friends'
+  channel, entry below; rule 1; stakes never leave the Mac).
+- Data after 2026-12-24 is decided with the momentum continuation source by 2026-12-16.
+**Alternatives:** WH lines (the friend bets at FanDuel, so WH numbers would mislead); a full forward test
+(no reason yet: it would duplicate et-v1 at another book).
+
+### ~~2026-12-03: offense-vs-defense matchup score for college totals: app number, not a model feature~~ (app half reversed the same day by the owner, entry below; "not a model feature" stands)
+**Why:** owner's notebook (2026-12-03) asked which. **Team level:** the college total model already has it:
+`rt_total` (ridge ratings, offense vs defense), `eff_sum` and `pace_sum` (`analysis/ncaab.py` `TOTAL_FEATURES`), and
+the Torvik tests (the two 2026-12-02 entries above) found no edge left once such ratings are in: it is priced in. A new
+feature would only re-encode these and would need a pre-registered test against DS + MB at the 21:00 WH line, with
+little prior. **Coach level:** no coach data, so it can't be either yet.
+**What:** not a model feature. If wanted, show the team-level score in the owner's local web app as context,
+built from the inputs the models already use (no new data), labelled "context, not an edge", and never used to
+qualify picks. Coach level stays parked until the owner names a source; a model test then needs its own
+pre-registration first. Recorded in ROADMAP › Glasses and app and › Features and ratings.
+**Alternatives:** model feature (rejected: priced in, frozen models change only through new versions with a
+pre-registered test); drop it (the owner finds the number useful for reading games).
+
+### 2026-12-03 (later): owner's answers on the FanDuel sheet, the matchup number and coach data
+Owner's answers to the open questions above, relayed from the owner's notebook the same day.
+1. **`et-v1-fd` uses FanDuel's night-before line.** The friend bets the night before, so the sheet qualifies at
+   FanDuel's 21:00 PT line, as planned. No change to et-v1.
+2. **Delivery: a Discord update to a channel for friends** ("its just a discord update"). The owner makes the
+   channel. What may be posted there is recorded repo-wide (`../docs/DECISIONS.md` 2026-12-03, friends' channel):
+   picks only, a separate webhook kept on the Mac, nothing from `logs/**`. Still not built.
+3. **No matchup number in the app** ("nothing needs to be added to the app"). This reverses the app half of the
+   matchup entry above. Team offense-vs-defense stays as it is: already in the model's inputs (`rt_total`,
+   `eff_sum`, `pace_sum`), priced in, not a new feature.
+4. **Coach-level offense/defense: an idea, parked (no data yet).** The owner finds it interesting but didn't know
+   what "coach data" meant. It means a table of which head coach ran which team in each season (with mid-season
+   changes), so a coach's teams' offense/defense ratings can be followed across seasons and schools. The ratings
+   side exists (warehouse box scores, Torvik); the coach-team-season table doesn't. Candidate sources, none checked:
+   ESPN's team/coach endpoints (same family as the current ESPN source), Barttorvik team pages, Wikipedia program
+   pages; Sports-Reference has it cleanly but its terms limit scraping (owner's OK needed, CLAUDE.md sourcing rule).
+   Where it could add anything: early season and after coaching changes, when a team's own ratings are thin (in
+   season, team ratings already absorb the coach). **Next step, only on the owner's OK:** a small coverage check
+   of one free source (data-engineer, read-only, no warehouse write), then a pre-registered test against DS + MB at
+   the 21:00 WH line before any model use (rule 4: only coach info known before tip-off).
+
+### 2026-12-08: December paid Odds API purchase executed; `manifest-pull` and quota stop rules
+Owner approved the reviewed plan (`docs/research/2026-12-07-odds-api-credit-plan.md`) on Dec 7: code changes,
+pilots and bulk purchases within its caps, the 10-15 min college near-tip window kept, college totals first for the
+owner and NBA spreads for the friend.
+1. **`odds-api-history manifest-pull`** (new subcommand, `oddsapi_cli.py`): league-wide historical snapshots at
+   arbitrary request times from a CSV. Needed because one near-tip snapshot serves every game on that tip time;
+   `event-pull` bills per game (~224K credits for the same coverage). Reuses `_run()`, so cache, ledger, reserve
+   and caps are the same as `pull`.
+2. **Superset cache check** for `pull`/`manifest-pull`: a saved `totals,spreads` file serves a `totals` request,
+   so the 49 near-tip times already in the November pull were not bought again.
+3. **Quota stop rules** in paid runs (`pull`, `manifest-pull`, `probe`, `event-pull`): exit 1 on missing quota
+   headers, a call costing more than planned, or a balance that rises between calls. `probe`'s default reserve
+   goes from 0 to 2,000.
+Pilots, batch ledger, coverage checks and the output tables: `work/oddsapi-december-2026-12-07/` and
+`reports/oddsapi-december-2026/` on the external volume.

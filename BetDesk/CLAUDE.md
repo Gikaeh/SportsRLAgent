@@ -13,9 +13,9 @@ shared bet logging with a bankroll per person. Proposal: `../docs/proposals/2026
 2. `docs/SETUP.md` before touching Cloudflare, Access, the tunnel or secrets.
 
 ## Layout
-- `web/`: Vite + React PWA, copied from `DeepSports/web` on 2026-11-10. New UI work happens here;
-  `DeepSports/web` is frozen (LAN + glasses only) except where the owner asks for the same feature
-  locally (the Picks button, 2026-11-14).
+- `web/`: Vite + React PWA, copied from `DeepSports/web` on 2026-11-10. ~~New UI work happens here;
+  `DeepSports/web` is frozen~~ Since 2026-11-23 the owner uses only `DeepSports/web`, so new UI goes
+  there first and mirroring here is optional (root `docs/DECISIONS.md` 2026-12-06).
 - `worker/`: Cloudflare Worker. Serves static assets from `web/dist`; checks the Access JWT itself
   (fails closed) and forwards allowed `GET /api/*` to the tunnel hostname with an Access service token
   (`src/origin.ts`); every non-GET gets 405. Circa screenshots stay on the Mac (LAN page or iCloud); BetDesk has

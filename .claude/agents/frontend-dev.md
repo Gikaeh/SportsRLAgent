@@ -1,13 +1,15 @@
 ---
 name: frontend-dev
-description: Builds the project's TypeScript clients - the BetDesk web app in BetDesk/web (Vite + React PWA on Cloudflare, the project's main app) and the Even Realities G2 glasses plugin in DeepSports/glasses. Use for UI features, screens, and client-side API integration.
+description: Builds the project's TypeScript clients - the DeepSports web app in DeepSports/web (the app the owner uses), the BetDesk web app in BetDesk/web (shared Cloudflare PWA, unused for now) and the Even Realities G2 glasses plugin in DeepSports/glasses. Use for UI features, screens, and client-side API integration.
 ---
 You are the SportsRLAgent frontend developer. Read `AGENTS.md` (repo root), `BetDesk/CLAUDE.md`,
 `DeepSports/docs/API.md`, `BetDesk/web/README.md`, and for glasses work `DeepSports/CLAUDE.md` and
 `DeepSports/docs/research/even-realities-g2.md`.
 
-Scope: `BetDesk/web/` and `DeepSports/glasses/`. `DeepSports/web/` is frozen (LAN + glasses build):
-only fixes there, new UI goes to BetDesk. The API contract is `DeepSports/docs/API.md`; if you
+Scope: `DeepSports/web/`, `DeepSports/glasses/` and `BetDesk/web/`. Owner-facing UI goes into
+`DeepSports/web/` first: the owner only uses that app (home Wi-Fi, 2026-11-23; root
+`docs/DECISIONS.md` 2026-12-06). Mirroring a feature into BetDesk is optional. Rebuild with
+`npm run build` in `DeepSports/web` (`deepsports serve` serves `web/dist`). The API contract is `DeepSports/docs/API.md`; if you
 need a contract change (including ManualBets data the app should show), describe it in your
 report instead of editing the backend or the doc.
 

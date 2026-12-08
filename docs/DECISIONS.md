@@ -213,3 +213,63 @@ subcommand and process, so it can never change the pre-registered lotto card or 
 2026-11-29 parlay investigation (`DeepSports/docs/results/2026-11-29-parlay-*.md`) found one solid leg type and a
 few leads; the owner wants them in front of him when he builds parlays. Using them is not evidence; the
 pre-registered test (`2026-11-29-parlay-forward-preregistration.md`) decides.
+
+### 2026-12-03: owner approved grading the Dec 2 college rows in place
+Under the 2026-11-28 rule. **What:** the `result` field (W/L) was filled in place on the 14 William Hill college
+total rows dated 2026-12-02 in `logs/college_basketball/betting/bets.csv`; no other field or row changed. The owner
+answered "yes" to that specific edit (2026-12-03, owner's notebook). Rows dated 2026-12-03 stay open.
+
+### 2026-12-03: friends' Discord channel: what may be posted (not built)
+Owner: the FanDuel college sheet for a friend (`et-v1-fd`, `DeepSports/docs/DECISIONS.md` 2026-12-03) is "just a
+discord update", sent to a channel for friends that the owner creates. This is the first repo output meant for
+people other than the owner, so it gets its own limits, next to 2026-11-14 item 6 (stakes only to the owner's own
+channel):
+1. **Allowed:** model picks from the `et-v1-fd` sheet only: game, tip time, side, FanDuel's night-before line and
+   price, DS/MB numbers, and a "watch-only, no proven edge" label. Picks are model output, not bet logs, so rule 3
+   is not touched. Recommending is fine under rule 1; the friends place their own bets.
+2. **Not allowed:** anything from `logs/**` (the owner's bets, stakes, results, open-bet labels, "already bet"
+   flags), stake or Kelly sizes, the owner's balances or records, the moon card, any secret value.
+3. **Plumbing:** a separate webhook for the friends' channel, stored only on the Mac (outside the repo, mode 600,
+   like the Circa upload code); never the owner's private webhook, so a bug can't route private messages there.
+   Sending is automatic only if the owner says so; nothing is built until the channel exists and the owner says go.
+
+### 2026-12-06: Codex joins as a second coding agent; shared handoff for both agents
+The owner is setting up OpenAI Codex next to Claude Code and wants either agent to pick up where the other
+stopped. Codex loads `AGENTS.md` files but not `CLAUDE.md`, `.claude/`, Claude's private memory or Claude's hooks.
+**What:**
+1. Root `AGENTS.md` "Session handoff": both agents read `docs/HANDOFF.md` (new repo work board) and
+   `docs/OWNER-PREFERENCES.md` at the start and update the board at the end or when stopping mid-task.
+2. `docs/OWNER-PREFERENCES.md` is the one home for the owner's standing preferences, which lived only in
+   Claude's memory until now. Private memory (either agent's) may hold pointers, not the only copy.
+3. `docs/CODEX.md`: Codex-only notes. `DeepSports/AGENTS.md` and a new pointer-only `BetDesk/AGENTS.md` send
+   Codex to the `CLAUDE.md` rules it doesn't auto-load.
+4. Discord: `~/.claude/tools/notify.py --codex` handles Codex's `notify` event (`agent-turn-complete`); set in
+   `~/.codex/config.toml`, so Codex turns post to the owner's Discord like Claude's.
+Headless jobs keep calling `claude -p` unless the owner decides otherwise. **Alternatives:** duplicate every rule
+into Codex-only files (rejected: two copies drift); move `DeepSports/CLAUDE.md` into its `AGENTS.md` (bigger
+change for the same effect; pointers suffice for now).
+
+### 2026-12-06: `DeepSports/web` is the app the owner uses; BetDesk unused for now
+Recorded from the owner's statement of 2026-11-23 ("only use the local app"; BetDesk "is not being used at all"),
+which until now lived only in Claude's private memory, while `AGENTS.md`, `.claude/agents/frontend-dev.md` and
+`BetDesk/CLAUDE.md` still called `DeepSports/web` frozen. A Codex session would have built UI in the wrong app.
+**What:** owner-facing UI goes into `DeepSports/web` first; mirroring into `BetDesk/web` is optional. The long-term
+direction (one app, `BetDesk/`) is unchanged until the owner revisits it. Same entry for a fact found in the audit
+of the Codex handoff: the GitHub repo `Gikaeh/SportsRLAgent` is **public**, and `logs/**` has been pushed to it;
+whether to make it private or stop pushing logs is the owner's call (pending, `docs/HANDOFF.md`).
+
+
+### 2026-12-06: friends’ FanDuel sheet authorized
+The owner requested automatic delivery of next-day qualifying predictions and FanDuel lines to a separate Discord webhook. The initial implementation uses the previously agreed 21:00 PT capture, pending the owner’s timing response. The webhook is not yet configured; the limits in the 2026-12-03 entry remain in force.
+
+### 2026-12-06: friends' Discord delivery on request
+The owner changed the trigger: send only after they provide screenshots and ask for predictions. Remove the scheduled send; the existing 21:00-capture sheet needs adaptation for this workflow. The separate webhook and privacy limits still apply.
+
+### 2026-12-06: grade today's five college straight bets
+The owner requested grading today's finished bets. This specifically authorizes filling the result field on the five open December 6 college rows (games 401906776, 401924878, 401929382, 401920311 and 401929364); retain the rows as history. Grade the associated parlay by appending its result row.
+
+### 2026-12-07: grade seven college straight bets
+The owner approved the requested in-place result updates for the seven December 7 straight bets, after their final scores were checked. Preserve all other fields and rows; the parlay result was appended separately.
+
+### 2026-12-07: complete prices for December 8 straight bets
+The owner confirmed all 13 December 8 William Hill straight bets were -110 and approved filling the odds and corresponding potential profit on those existing rows. Update their confirmation notes to reflect the now-known prices.
